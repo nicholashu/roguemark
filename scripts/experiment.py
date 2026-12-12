@@ -145,8 +145,9 @@ class Player:
     def call(self, save=lambda: None, execute=None):
         user = self.user_input()
         entry = {'number': len(self.p['calls']) + 1, 'startedAt': utc(), 'observation': self.obs, 'recent': self.recent[-8:], 'executedTurns': [], 'pending': True}
-        if 'history' in user:
-            entry['history'] = user['history']
+        for field in ['history', 'phase', 'explorerLog']:
+            if field in user:
+                entry[field] = user[field]
         if self.feedback:
             entry['previousResponseError'] = self.feedback
         with LOCK:
