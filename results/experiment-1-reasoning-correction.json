@@ -1,0 +1,25 @@
+{
+  "checkedAt": "2026-12-12T22:18:08.095Z",
+  "window": {
+    "from": "2026-12-12T13:29:55Z",
+    "to": "2026-12-12T13:58:07Z"
+  },
+  "incoming": {
+    "codex/gpt-6-luna low": 143,
+    "deepseek/deepseek-flash low": 149,
+    "claude/claude-haiku-5-5 low": 216
+  },
+  "normalizationCount": 149,
+  "normalizationCounts": {
+    "deepseek/deepseek-flash: normalized reasoning_effort low \u2192 high": 149
+  },
+  "source": "OmniRoute application JSON log; only experiment-matched reasoning metadata retained",
+  "firstNormalization": {
+    "timestamp": "2026-12-12T13:29:56.268Z",
+    "event": "deepseek/deepseek-flash: normalized reasoning_effort low \u2192 high"
+  },
+  "lastNormalization": {
+    "timestamp": "2026-12-12T13:58:02.791Z",
+    "event": "deepseek/deepseek-flash: normalized reasoning_effort low \u2192 high"
+  }
+}

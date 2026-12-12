@@ -21,7 +21,17 @@ function verifyProtocol(player){
   for(const player of data.players){
    assert.deepEqual(player.initialObservation,data.players[0].initialObservation);
    assert.deepEqual(player.settings,data.settings);
-   for(const call of player.calls){if(call.piModel){assert.equal(call.piModel,player.requestedModel);assert.equal(call.provider,'omni')}}
+   for(const call of player.calls){if(call.piModel){assert.equal(call.piModel,player.requestedModel);assert.equal(call.provider,player.executionProvider||'omni')}}
+   if(player.executionProvider==='deepseek-direct'){
+    const requests=data.modelVerification?.directDeepSeek?.requests;
+    assert(requests?.length,'Missing direct request audit');
+    for(const request of requests){
+     assert.equal(request.endpoint,'https://api.deepseek.com/chat/completions');assert.equal(request.model,player.requestedModel);assert.equal(request.reasoningEffort,'low');assert.equal(request.maxTokens,data.settings.maxTokens);
+     const call=player.calls.find(c=>c.number===request.call);assert(call,'Audit references an unknown Pi call');
+     const offset=Date.parse(request.startedAt)-Date.parse(call.startedAt);assert(offset>=0&&offset<=call.seconds*1000,'Request falls outside its Pi call');
+    }
+    for(const call of player.calls)if(call.piModel)assert(requests.some(r=>r.call===call.number),'Pi response lacks outbound audit');
+   }
    verifyProtocol(player);
   }
   console.log('PASS: same initial worlds/settings; exact Pi selections; per-call observations, private histories and action prefixes verified');

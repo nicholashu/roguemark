@@ -1,11 +1,48 @@
 """Export game-only Experiment 1 records after actual model execution finishes."""
-import copy, json, pathlib
+import copy, json, pathlib, datetime, bisect
 from experiment_metrics import summarize_timing
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 j=json.loads((ROOT/'results/experiment-1.checkpoint.json').read_text())
 assert j.get('completedAt'),'Real execution is still running'
 assert j['experiment']==1 and j['settings']['turnCap']==420
 j=copy.deepcopy(j)
+correction_path=ROOT/'results/experiment-1-deepseek-direct-low.checkpoint.json'
+if correction_path.exists():
+    correction=json.loads(correction_path.read_text())
+    assert correction.get('completedAt'),'Direct low-effort rerun is still running'
+    assert correction['prompt']==j['prompt'] and correction['settings']==j['settings'] and correction['engineScriptSha256']==j['engineScriptSha256']
+    archive=ROOT/'results/experiment-1-superseded-high.json'
+    if not archive.exists():
+        original=json.loads((ROOT/'results/experiment-1.json').read_text())
+        original['players']=[p for p in original['players'] if p['id']=='deepseek']
+        original['notice']='Superseded DeepSeek run: OmniRoute normalized all 149 low requests to high; excluded from the corrected comparison.'
+        original['comparisonEligible']=False
+        original['players'][0]['reasoningCorrection']={'requested':'low','normalized':'high','rewrites':149}
+        archive.write_text(json.dumps(original,separators=(',',':'))+'\n')
+    for p in j['players']:
+        p['runProvenance']={k:j[k] for k in ['startedAt','sourceRevision','harnessSha256','piVersion']}
+    direct=correction['players'][0]
+    direct['runProvenance']={k:correction[k] for k in ['startedAt','completedAt','sourceRevision','harnessSha256','correctionRunnerSha256','piVersion']}
+    direct['settings']=correction['settings']
+    j['players']=[direct if p['id']=='deepseek' else p for p in j['players']]
+    j['completedAt']=correction['completedAt']
+    j['correction']={'reason':'Original DeepSeek low requests were normalized to high by OmniRoute', 'reusedPlayers':['luna','haiku'], 'rerunPlayer':'deepseek', 'transport':'Pi directly to the official DeepSeek API; OmniRoute bypassed', 'supersededReplay':'experiment-1-superseded-high.json'}
+    attempts=[json.loads(line) for line in (ROOT/'results/experiment-1-deepseek-direct-low.audit.checkpoint.json').read_text().splitlines()]
+    assert attempts and all(a['endpoint']=='https://api.deepseek.com/chat/completions' and a['model']=='deepseek-flash' and a['reasoningEffort']=='low' and a['maxTokens']==32768 for a in attempts)
+    starts=[datetime.datetime.fromisoformat(c['startedAt']) for c in direct['calls']]
+    for attempt in attempts:
+        timestamp=datetime.datetime.fromisoformat(attempt['startedAt'])
+        index=bisect.bisect_right(starts,timestamp)-1
+        assert index>=0
+        call=direct['calls'][index]
+        assert (timestamp-starts[index]).total_seconds()<=call['seconds'], 'Outbound request falls outside its recorded Pi call'
+        attempt['call']=call['number']
+    assert all(any(a['call']==c['number'] for a in attempts) for c in direct['calls'] if c.get('piModel')), 'A Pi response is missing its outbound audit'
+    direct_evidence={'method':'Pi outbound fetch audit, before TLS; wrong model, endpoint or reasoning effort throws before sending', 'model':'deepseek-flash','provider':'deepseek-direct','piCalls':len(direct['calls']),'requests':attempts,'requestCount':len(attempts),'effort':'low','usage':'Pi-reported; no billing or independent upstream execution attestation'}
+    (ROOT/'results/experiment-1-direct-verification.json').write_text(json.dumps(direct_evidence,indent=2)+'\n')
+    old_verification=json.loads(archive.read_text())['modelVerification']
+    verification={'experiment':1,'retainedOriginalGatewaySelections':[g for g in old_verification['groups'] if g['requestedModel']!='deepseek/deepseek-flash'],'directDeepSeek':direct_evidence,'supersededDeepSeek':{'requestedEffort':'low','normalizedEffort':'high','rewrites':149,'eligible':False},'claudeReasoningEvidence':'216 incoming low requests; no normalization events; installed Haiku5.5 translator selects adaptive thinking with output_config.effort low. Historical translated outbound bodies were not retained.'}
+    (ROOT/'results/experiment-1-model-verification.json').write_text(json.dumps(verification,indent=2)+'\n')
 for p in j['players']:
     assert not any(c.get('pending') for c in p['calls']),'An inference call is still pending'
     assert p['steps'] or p['stopReason'] in {'IDENTITY_ERROR','PROVIDER_ERROR','OUTPUT_BUDGET','INVALID_RESPONSES','CALL_CAP'}
@@ -28,15 +65,16 @@ for p in j['players']:
 j.update(recordedAt=j['completedAt'],contextPolicy=j['settings']['contextPolicy'],turnCap=j['settings']['turnCap'],replayTurns=max(p['result']['turn'] for p in j['players']),enginePublishedSource='baseline.html')
 finished=all(p['result']['status'] in {'DEAD','ESCAPED','TIMEOUT'} for p in j['players'])
 j['executionComplete']=finished
-j['notice']='Experiment 1 · Seed 4172, hard · '+('All three runs reached an engine ending' if finished else 'Execution finished with the incomplete runs marked below')
+j['notice']='Experiment 1 · Seed 4172, hard · '+('DeepSeek rerun directly with verified low requests · ' if j.get('correction') else '')+('All three runs reached an engine ending' if finished else 'Execution finished with the incomplete runs marked below')
 j['limits']=[
-    'All players used Pi '+j['piVersion']+' with the same built-in OpenAI-completions adapter, low reasoning, 32,768-token output limit, omitted temperature and disabled automatic retries.',
+    'All players used Pi '+j['piVersion']+' with the same built-in OpenAI-completions adapter, low reasoning requested, 32,768-token output limit, omitted temperature and disabled automatic retries.',
     'Each player had an independent world from seed 4172 on hard, with the unchanged engine limit of 420 turns and a separate 420-call ceiling. Death is permanent; escape requires three relics and all three floors.',
     'Each response proposed 1–5 explicit actions. The harness stopped sequences on visible threats, blocked/illegal actions, floor changes or engine endings. Invalid responses were logged without inventing a move.',
     'Every model received the same prompt, its fog-of-war observation, up to eight recent executed actions/events, and feedback on its immediately previous invalid/provider response. No hidden map, seed, source code or opponent state was supplied.',
     'Skills, tools, MCP, extensions, context files, prompt templates and persistent sessions were disabled. Every Pi call started in an empty directory with only its exact requested model configured; no fallback was configured.',
     'Five consecutive invalid structured responses or three consecutive provider errors stop that player explicitly. Such a stop or a call-cap result is incomplete, never a fabricated dungeon finish.',
-    'Model routing is verified against the gateway records for this run. Upstream identity and billing are not independently attested; no cost estimate is claimed.',
+    'Luna and Haiku retain their original Pi/OmniRoute runs. DeepSeek was rerun through Pi directly to api.deepseek.com with every outbound request audited as low. Network paths differ, so timing is not a gateway-controlled latency comparison.',
+    'The original DeepSeek run was invalid for equal-low comparison: OmniRoute normalized all 149 requests from low to high. It is retained separately as superseded. Haiku has source-level low translation evidence, but no historical outbound payload capture. Upstream identity and billing are not independently attested.',
     'Elapsed call times include Pi startup and provider response. Usage is Pi-reported. Revisited moves count successful movement onto an already-entered tile; stationary attacks do not count.',
     'Playback draws recorded observations directly. It makes no model calls and executes no scripted policy. The separate scripted baseline remains labeled as such.'
 ]
@@ -49,7 +87,7 @@ for p in j['players']:
     o=p['result'];rows.append(f"| {p['name']} | {p['stopReason']} | {o['turn']} | {o['floor']} | {p['completedFloors']} | {o['relics']} | {o['hp']} | {o['kills']} | {int(o['status']=='DEAD')} | {p['repeatedMoves']} | {p['invalidActions']} | {len(p['errors'])} | {len(p['calls'])} |")
 notes='''# RogueMark — Experiment 1
 
-Three real models, independent worlds, seed 4172, hard. Every model ran through the same no-skills Pi harness. The original engine permits 420 turns; models stop on death, escape, the engine limit, or the explicit protocol/provider safeguards below. No finish is invented for an incomplete run.
+Three real models, independent worlds, seed 4172, hard. DeepSeek is a corrected direct-API low-effort rerun; Luna and Haiku retain their original runs. Every model ran through the same no-skills Pi harness. The original engine permits 420 turns; models stop on death, escape, the engine limit, or the explicit protocol/provider safeguards below. No finish is invented for an incomplete run.
 
 | Model | Stop | Turns | Floor | Floors cleared | Relics | HP | Kills | Deaths | Revisits | Invalid | Errors | Pi calls |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -57,7 +95,7 @@ Three real models, independent worlds, seed 4172, hard. Every model ran through 
 
 ## Controlled execution
 
-Exact selections: `omni/codex/gpt-6-luna`, `omni/deepseek/deepseek-flash`, `omni/claude/claude-haiku-5-5`. Live catalog names: GPT 6 Luna, DeepSeek V4.1 Flash and Haiku 5.5. Pi reports its exact selected model/provider on every response. [Gateway verification](experiment-1-model-verification.json) matches this game's requests to the routed model identifiers. This is gateway-reported identity, not independent upstream attestation.
+Exact selections: `omni/codex/gpt-6-luna`, `deepseek-direct/deepseek-flash`, `omni/claude/claude-haiku-5-5`. Live catalog names: GPT 6 Luna, DeepSeek V4.1 Flash and Haiku 5.5. Pi reports its exact selected model/provider on every response. [Execution verification](experiment-1-model-verification.json) separates retained gateway selections from the [direct DeepSeek request audit](experiment-1-direct-verification.json). This is recorded request/routing evidence, not independent upstream execution attestation.
 
 Each model used Pi `'''+j['piVersion']+'''`, low reasoning, 32,768 output tokens, omitted temperature, 240-second call timeout, a 420-turn cap and 420-call ceiling. All had the same system prompt, observation schema, context policy, JSON validation and sequence stop rules. Automatic retries and compaction were disabled.
 
@@ -68,6 +106,16 @@ Each request contained the shared prompt, the current known ASCII map, visible m
 Responses contained 1–5 explicit actions. Sequences stopped on visible threats, blocked/illegal actions, changed floor, death, escape or engine limit. Five consecutive invalid structured responses or three consecutive provider errors stop that player; every such incomplete outcome is reported. Model-call caps include invalid, failed and interrupted calls. Interrupted calls whose completion/usage is unknown are not silently replayed or assigned invented token counts.
 
 The original game script was moved intact to `baseline.html`; rules, seed generation, combat and fog of war are unchanged. Restart/resume reconstructs each world by replaying and verifying saved actions through that same engine before any new model call. The models themselves never receive replay implementation or hidden engine state.
+
+## Reasoning correction and transport limits
+
+[Sanitized OmniRoute application-log evidence](experiment-1-reasoning-correction.json) showed `deepseek/deepseek-flash: normalized reasoning_effort low → high` for all 149 original DeepSeek calls. The explicit `deepseek-flash-low` gateway alias hit the same bug. That result is [superseded](experiment-1-superseded-high.json) and excluded from this comparison. The gateway was not patched or redeployed.
+
+The corrected DeepSeek run starts a fresh seed-4172 hard world and uses the same Pi, no-skills flags, prompt, observation/history policy, output limit and turn/call caps. Pi connects directly to the official `https://api.deepseek.com/chat/completions` endpoint with the existing API key. An outbound audit rejects any other endpoint/model or any effort other than `low` before sending; it stores only safe settings/status metadata. Credentials, headers and raw response logs are excluded.
+
+Luna and Haiku were not rerun. All their incoming requests selected low. No Haiku normalization events were logged; the installed Haiku5.5 translator maps low to native adaptive thinking with `output_config.effort=low`. Historical Claude outgoing payloads were not retained. Claude uses OAuth, not the DeepSeek API key.
+
+Transport paths now differ: retained runs passed through OmniRoute; corrected DeepSeek bypasses it. End-to-end speed figures include their respective paths and cannot isolate provider inference speed. Per-player source revision, runner hash and timestamps are recorded in `runProvenance`.
 
 ## Measured usage
 
@@ -112,7 +160,7 @@ Three models played independent seed-4172 hard worlds through the same Pi harnes
 for p in j['players']:
     o=p['result'];readme+=f"| {p['name']} | {o['turn']} | {o['relics']} | {o['hp']} | {p['stopReason']} |\n"
 readme+="""
-The replay includes measured elapsed time, average seconds per turn/call and weighted Pi-reported output tokens per second. These are averages within one experiment; a single seed does not establish a general model ranking. Timeout means the dungeon objective was not completed. Previous pilots remain in Git history.
+DeepSeek was rerun directly with audited low-effort requests after OmniRoute was found rewriting its original low requests to high. Luna and Haiku retain their original Pi/OmniRoute runs. The network paths differ. The replay includes measured elapsed time, average seconds per turn/call and weighted Pi-reported output tokens per second. These are averages within one experiment; a single seed does not establish a general model ranking. Timeout means the dungeon objective was not completed. Previous pilots remain in Git history.
 
 ## Replay and verify
 

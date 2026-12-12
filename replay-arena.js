@@ -28,7 +28,7 @@ this.render = (data, turn, stacked=false) => {
   const seen=new Map();o.map.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='?')seen.set(key(x,y),c==='#'?0:1)}));
   const action=step?step.action:null;
   const actionText=!action?'Awaiting recorded action':action.type==='move'?'Move / attack '+['north','east','south','west'][action.dir]:action.type==='heal'?'Drink healing potion':'Wait';
-  return {...o,id:p.id,name:p.name,sub:'Pi · no skills',color:colors[i],turns:o.turn,
+  return {...o,id:p.id,name:p.name,sub:p.executionProvider==='deepseek-direct'?'Pi · Direct API · Low':'Pi · no skills',color:colors[i],turns:o.turn,
    status:turn>=p.result.turn?p.stopReason:o.status,
    seen,vis:new Set(o.visibleTiles),knownItems:new Map(o.rememberedItems.map(item=>[key(item.x,item.y),item])),
    knownEnemies:new Map(o.visibleMonsters.map(e=>[key(e.x,e.y),e])),knownStairs:o.stairs===null?null:key(...o.stairs),
