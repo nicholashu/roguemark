@@ -97,7 +97,7 @@ Three real models, independent worlds, seed 4172, hard. DeepSeek is a corrected 
 
 Exact selections: `omni/codex/gpt-6-luna`, `deepseek-direct/deepseek-flash`, `omni/claude/claude-haiku-5-5`. Live catalog names: GPT 6 Luna, DeepSeek V4.1 Flash and Haiku 5.5. Pi reports its exact selected model/provider on every response. [Execution verification](experiment-1-model-verification.json) separates retained gateway selections from the [direct DeepSeek request audit](experiment-1-direct-verification.json). This is recorded request/routing evidence, not independent upstream execution attestation.
 
-Each model used Pi `'''+j['piVersion']+'''`, low reasoning, 32,768 output tokens, omitted temperature, 240-second call timeout, a 420-turn cap and 420-call ceiling. All had the same system prompt, observation schema, context policy, JSON validation and sequence stop rules. Automatic retries and compaction were disabled.
+Each model used Pi `'''+j['piVersion']+'''`, requested low reasoning, 32,768 output tokens, omitted temperature, 240-second call timeout, a 420-turn cap and 420-call ceiling. All had the same system prompt, observation schema, context policy, JSON validation and sequence stop rules. Automatic retries and compaction were disabled.
 
 Isolation flags: `'''+ ' '.join(j['settings']['flags'])+'''`. Calls ran in independent empty directories with restricted temporary configurations containing only the selected model. There was no fallback. Models could not use tools, skills, MCP or context files to inspect the engine, hidden map, seed or opponents. The lead alone owned the game engine and executed validated model actions.
 

@@ -13,10 +13,10 @@ Three models played independent seed-4172 hard worlds through the same Pi harnes
 | Model | Turns | Relics | HP | Stop |
 | --- | ---: | ---: | ---: | --- |
 | GPT 6 Luna | 420 | 0 | 15 | TIMEOUT |
-| DeepSeek V4.1 Flash | 373 | 3 | 5 | ESCAPED |
+| DeepSeek V4.1 Flash | 420 | 1 | 16 | TIMEOUT |
 | Haiku 5.5 | 420 | 2 | 2 | TIMEOUT |
 
-The replay includes measured elapsed time, average seconds per turn/call and weighted Pi-reported output tokens per second. These are averages within one experiment; a single seed does not establish a general model ranking. Timeout means the dungeon objective was not completed. Previous pilots remain in Git history.
+DeepSeek was rerun directly with audited low-effort requests after OmniRoute was found rewriting its original low requests to high. Luna and Haiku retain their original Pi/OmniRoute runs. The network paths differ. The replay includes measured elapsed time, average seconds per turn/call and weighted Pi-reported output tokens per second. These are averages within one experiment; a single seed does not establish a general model ranking. Timeout means the dungeon objective was not completed. Previous pilots remain in Git history.
 
 ## Replay and verify
 
