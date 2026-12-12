@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{spawn}=require('node:child_process'),readline=require('node:readline');
-const html=fs.readFileSync('index.html','utf8'),source=html.split('<script>')[1].split('</script>')[0];
+const html=fs.readFileSync('baseline.html','utf8'),source=html.split('<script>')[1].split('</script>')[0];
 const core=source.slice(0,source.indexOf('function rank()'));
 const ctx=vm.createContext({document:{getElementById:()=>({getContext:()=>({})})}});vm.runInContext(core,ctx);
 vm.runInContext(`agents=[{id:'plan',hp:20,maxHp:20,potions:1,turns:0,kills:0,hits:0,damage:0,heals:0,relics:0,status:'READY',logs:[],action:'',floor:1}];floorState(agents[0],1);for(let i=0;i<60;i++){round++;act(agents[0])}`,ctx);

@@ -1,6 +1,6 @@
 // Execute the original engine verbatim; only its decision function is injected.
 const fs=require('node:fs'),vm=require('node:vm'),readline=require('node:readline');
-const html=fs.readFileSync(__dirname+'/../index.html','utf8');
+const html=fs.readFileSync(__dirname+'/../baseline.html','utf8');
 const source=html.split('<script>')[1].split('</script>')[0];
 const core=source.slice(0,source.indexOf('function rank()'));
 const context=vm.createContext({document:{getElementById:()=>({getContext:()=>({})})}});
