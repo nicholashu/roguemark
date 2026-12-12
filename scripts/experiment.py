@@ -139,12 +139,14 @@ class Player:
         return user
     def cli(self, user):
         command = ['pi', '--agent-dir', str(self.agent), *FLAGS, '--provider', self.provider, '--model', self.model, '--thinking', 'low', '--system-prompt', PROMPT, '--mode', 'json', '--print', json.dumps(user, separators=(',', ':'))]
-        return subprocess.run(command, cwd=self.work, capture_output=True, text=True, timeout=TIMEOUT)
+        return subprocess.run(command, cwd=self.work, capture_output=True, text=True, timeout=TIMEOUT, env=getattr(self, "env", None))
     def finished(self):
         return self.obs['status'] in TERMINAL or self.obs['turn'] >= TURN_CAP or len(self.p['calls']) >= CALL_CAP or bool(self.fatal)
     def call(self, save=lambda: None, execute=None):
         user = self.user_input()
         entry = {'number': len(self.p['calls']) + 1, 'startedAt': utc(), 'observation': self.obs, 'recent': self.recent[-8:], 'executedTurns': [], 'pending': True}
+        if 'history' in user:
+            entry['history'] = user['history']
         if self.feedback:
             entry['previousResponseError'] = self.feedback
         with LOCK:
