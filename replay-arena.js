@@ -20,7 +20,7 @@ function draw(){rect(0,0,1200,720,'#101214');text('Dungeon Protocol',24,24,19,'#
  line(24,660,1176,660,'#2c3034');text('Recorded rank',24,679,11,'#d6b779','left',true);leaders.forEach((a,i)=>{text((i+1)+'. '+a.name+'  '+a.relics+'/3 relics',165+i*332,679,12,a.color,'left',true)});text('Ranking: escape → relics → floor → HP / turns',24,702,10,'#74868b');text('Real Pi calls · Recorded observations',1176,702,10,'#74868b','right')}
 
 this.render = (data, turn, stacked=false) => {
- canvas.width=1200;canvas.height=720;minimumText=stacked?Math.max(13,Math.ceil(4400/(canvas.clientWidth||400))):13;canvas.dataset.modelCount=String(data.players.length);canvas.dataset.layout=stacked?'stacked':'wide';canvas.setAttribute('aria-label','Recorded model dungeon replay');
+ canvas.width=1200;canvas.height=720;minimumText=13;canvas.dataset.modelCount=String(data.players.length);canvas.dataset.layout=stacked?'grid':'wide';canvas.setAttribute('aria-label','Recorded model dungeon replay');
  seed=String(data.seed);difficulty=data.difficulty;round=turn;
  done=turn >= (data.replayTurns??data.turnCap);
  agents=data.players.map((p,i)=>{
@@ -36,16 +36,40 @@ this.render = (data, turn, stacked=false) => {
  });
  draw();
  if(stacked){
-  agents.forEach((a,index)=>{
-   if(!panels[index]){const panel=document.createElement('canvas');panel.width=376;panel.height=568;panels[index]=panel}
-   const x=24+index*388+(3-agents.length)*194,panelCtx=panels[index].getContext('2d');
-   panelCtx.clearRect(0,0,376,568);panelCtx.drawImage(canvas,x,78,376,568,0,0,376,568);
+  // Mobile: two columns, with the fourth cell reserved for a compact live summary.
+  // All map pixels and stats are drawn from the same recorded observations.
+  canvas.width=800;canvas.height=agents.length>2?890:486;
+  rect(0,0,800,canvas.height,'#101214');
+  text('Seed '+seed+' / '+difficulty.toUpperCase(),16,22,22,'#92979c');
+  text('Turn '+String(turn).padStart(3,'0'),784,22,22,'#d4ae69','right');
+  agents.forEach((a,i)=>{
+   const x=12+(i%2)*396,y=46+Math.floor(i/2)*416,t=15,mx=x+16,my=y+80,mapW=W*t,mapH=H*t;
+   rect(x,y,380,402,'#181b1e');rect(x,y,380,4,a.color);
+   const name=a.name.replace('GPT 6 Luna','GPT-6 Luna').replace('DeepSeek V4.1 Flash','DeepSeek Flash');
+   text(name,x+16,y+26,23,a.color,'left',true);
+   text('HP '+a.hp+'/'+a.maxHp,x+16,y+58,19,'#e8e8da');
+   text('Relics '+a.relics+'/3',x+364,y+58,19,'#eac36e','right');
+   rect(mx-2,my-2,mapW+4,mapH+4,'#35464a');
+   for(let yy=0;yy<H;yy++)for(let xx=0;xx<W;xx++)tileDraw(a,xx,yy,mx+xx*t,my+yy*t,t);
+   for(const [k,item] of a.knownItems){const [xx,yy]=xy(k);glyph(item.type,mx+xx*t,my+yy*t,t,!a.vis.has(k))}
+   if(a.knownStairs!==null){const [xx,yy]=xy(a.knownStairs);glyph('stairs',mx+xx*t,my+yy*t,t,!a.vis.has(a.knownStairs))}
+   for(const [k,e] of a.knownEnemies)if(a.vis.has(k)){const [xx,yy]=xy(k);glyph(e.type,mx+xx*t,my+yy*t,t)}
+   player(a,mx+a.x*t,my+a.y*t,t);
+   const stopped=!['READY','RUNNING'].includes(a.status);
+   text(stopped?stopLabel(a.status):'Floor '+a.floor+' · Turn '+a.turns,x+16,y+383,20,stopped?'#eac36e':'#a2b0ad');
   });
-  const footer=44+agents.length*584;canvas.width=400;canvas.height=footer+104;
-  canvas.setAttribute('aria-label','Recorded dungeon replay: all '+agents.length+' models');rect(0,0,400,canvas.height,'#101214');
-  text('Seed '+seed,12,20,13,'#92979c');text('Turn '+String(turn).padStart(3,'0'),388,20,13,'#d4ae69','right');
-  agents.forEach((a,index)=>ctx.drawImage(panels[index],12,44+index*584));
-  text('Recorded rank',12,footer+12,13,'#92979c');rank().forEach((a,i)=>text((i+1)+'. '+a.name+' · '+a.relics+'/3 relics',12,footer+36+i*20,13,a.color));
+  if(agents.length===3){
+   const x=408,y=462;rect(x,y,380,402,'#181b1e');rect(x,y,380,4,'#d4ae69');
+   text('Battle snapshot',x+16,y+28,23,'#eac36e','left',true);
+   text(done?'Recorded pilot ended':'Recorded model actions',x+16,y+61,18,'#a2b0ad');
+   rank().forEach((a,i)=>{
+    const yy=y+111+i*77,name=a.name.replace('GPT 6 Luna','GPT-6 Luna').replace('DeepSeek V4.1 Flash','DeepSeek Flash');
+    text((i+1)+'. '+name,x+16,yy,20,a.color,'left',true);
+    text(a.relics+'/3 relics · '+a.hp+' HP · T'+a.turns,x+16,yy+30,18,'#b0b2b4');
+   });
+   text('Same seed · No skills',x+16,y+362,18,'#92979c');
+   text('Pilot, not a general ranking',x+16,y+385,17,'#92979c');
+  }
  }
 
  // Expose only the rendered record for accessible summaries and verification.
