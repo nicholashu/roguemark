@@ -1,3 +1,5 @@
+> Historical run. The Codex storage setting was subsequently fixed. See the [current all-Pi pilot](pi-pilot-summary.md).
+
 # Real model pilot — seed 4172, hard
 
 The requested three-model battle could not complete. Haiku 5.5 completed its 60-turn pilot, not the dungeon. DeepSeek was stopped during the preliminary setup. GPT 6 Luna never executed an action. There is no winner.

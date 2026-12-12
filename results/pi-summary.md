@@ -1,3 +1,5 @@
+> Historical run. The Codex storage setting was subsequently fixed. See the [current all-Pi pilot](pi-pilot-summary.md).
+
 # All-Pi preflight — seed 4172, hard
 
 This supersedes the earlier API execution as the current experiment. All three players were attempted through Pi with the same no-skills setup. Luna failed before an action; the group stopped after one call each. The planned 60-turn pilot did not start beyond preflight. No winner or completed three-model battle is claimed.
