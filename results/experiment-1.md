@@ -50,7 +50,7 @@ Call seconds include Pi startup and provider response. No verified cost/billing 
 
 ## Replay and verification
 
-[Watch Experiment 1](../index.html) · [Download replay JSON](experiment-1.json) · [Scripted baseline](../baseline.html).
+[Watch Experiment 1](../replay.html?experiment=1) · [Download replay JSON](experiment-1.json) · [Scripted baseline](../baseline.html).
 
 `node scripts/verify-replay.cjs results/experiment-1.json` verifies identical starting observations/settings, exact Pi model selections, every action's structured proposal, and deterministic reproduction of every saved observation/event. `node scripts/verify.cjs` checks original-policy parity, illegal input and fog boundaries. `python3 -m unittest discover -s scripts -p 'test_experiment.py' -v` checks model identity, JSON validation, no-substitution recovery feedback and checkpoint reconstruction/corruption detection.
 

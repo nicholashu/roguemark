@@ -1,1 +1,367 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=./index.html"><title>RogueMark · Experiment 1</title><link rel="canonical" href="./index.html"></head><body><p><a href="./index.html">Open Experiment 1</a></p></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RogueMark · Recorded replay</title>
+  <meta name="description" content="Watch three real models play independent copies of the same seeded dungeon.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="replay.css?v=experiments">
+</head>
+<body>
+  <main>
+    <header>
+      <div class="topbar">
+        <a class="brand" href="index.html" aria-label="RogueMark home"><img src="logo.svg" alt="ROGUEM@RK" width="188" height="33"></a>
+        <details class="resources" id="resources" open>
+          <summary>Runs &amp; files</summary>
+          <nav class="resource-links" aria-label="Run resources">
+            <a href="index.html">Experiments</a>
+            <a href="baseline.html">Scripted baseline</a>
+            <a id="download" download hidden>Replay JSON</a>
+            <a id="method" hidden>Method</a>
+          </nav>
+        </details>
+      </div>
+      <div class="heading-row">
+        <div>
+          <p class="eyebrow" id="experiment-label" hidden></p>
+          <h1 id="title">Recorded replay</h1>
+          <p class="intro" id="intro" hidden>Independent worlds, the same seed. Follow each model through the dungeon, one recorded turn at a time.</p>
+        </div>
+        <p class="run-stamp" id="run-stamp" hidden>
+          <span>Seed <strong id="seed"></strong></span>
+          <span id="run-settings"></span>
+        </p>
+      </div>
+    </header>
+    <p class="notice" id="notice" role="status">Loading recorded run</p>
+    <p id="error" role="alert" hidden></p>
+    <noscript><p>Enable JavaScript to load the recorded replay.</p></noscript>
+    <div id="recorded-run" hidden>
+      <section class="replay-console" aria-label="Recorded dungeon replay">
+        <div class="controls">
+          <button id="play">Play replay</button>
+          <button id="reset">Reset</button>
+          <div class="scrubber">
+            <label for="turn">Turn</label>
+            <input type="range" id="turn" min="0" max="0" value="0">
+            <output id="position" for="turn"></output>
+          </div>
+          <label class="speed" for="speed">Speed
+            <select id="speed">
+              <option value="600">1×</option>
+              <option value="200">3×</option>
+              <option value="60">10×</option>
+              <option value="30">20×</option>
+            </select>
+          </label>
+          <div class="style-toggle" role="group" aria-label="Replay style">
+            <button id="pixel" aria-pressed="true">Pixel arena</button>
+            <button id="ascii" aria-pressed="false">ASCII view</button>
+          </div>
+        </div>
+        <div id="pixel-view" class="stage">
+          <canvas id="arena" width="1200" height="720" aria-label="Recorded model dungeon replay with pixel artwork" aria-describedby="arena-summary"></canvas>
+          <p id="arena-summary" class="sr-only"></p>
+        </div>
+        <div class="cards" id="cards" hidden></div>
+      </section>
+      <div class="legend" aria-label="Dungeon legend">
+        <span><code>@</code> Player</span><span><code>g O</code> Monsters</span><span><code>+</code> Potion</span>
+        <span><code>R</code> Relic</span><span><code>^</code> Trap</span><span><code>&gt;</code> Stairs</span>
+        <span><code>?</code> Unknown</span><span><code>#</code> Wall</span>
+      </div>
+      <p class="legend-note">Tiles and items stay in memory · Monsters appear only while visible</p>
+      <section class="outcomes">
+        <div class="section-heading"><h2>Recorded outcomes</h2><span>Final state of each run</span></div>
+        <div class="summary">
+          <table>
+            <thead>
+              <tr><th>Model</th><th>Stopped by</th><th>Turns</th><th>Floor</th><th>Relics</th><th>HP</th><th>Deaths</th><th>Revisits</th><th>Invalid</th><th>Errors</th><th>Calls</th></tr>
+            </thead>
+            <tbody id="summary"></tbody>
+          </table>
+        </div>
+        <div class="section-heading timing-heading"><h2>Execution averages</h2><span>End-to-end Pi calls</span></div>
+        <p class="timing-note">Time includes Pi startup and the recorded provider path. Output includes reported reasoning.</p>
+        <div class="summary performance">
+          <table>
+            <thead>
+              <tr><th>Model</th><th>Run time</th><th>Seconds / turn</th><th>Seconds / call</th><th>Output tokens</th><th>Avg tokens / sec</th></tr>
+            </thead>
+            <tbody id="timing"></tbody>
+          </table>
+        </div>
+      </section>
+      <details class="run-notes"><summary>Run notes and limitations</summary><p id="limits"></p></details>
+      <details class="prompt-notes"><summary>Gameplay prompt and context</summary><pre class="prompt" id="prompt"></pre></details>
+      <p class="foot" id="revision"></p>
+    </div>
+  </main>
+  <script src="replay-arena.js?v=experiment-1-3"></script>
+  <script>
+    'use strict';
+
+    let data;
+    let lastTurn = 0;
+    let turn = 0;
+    let timer = null;
+    let view = 'pixel';
+    let rendered = [];
+
+    const $ = id => document.getElementById(id);
+    const arena = new ReplayArena($('arena'));
+    const statuses = new Map(Object.entries({
+      TURN_CAP: 'Turn cap',
+      CALL_CAP: 'Call cap',
+      INVALID_RESPONSES: 'Invalid responses',
+      PROVIDER_ERROR: 'Provider error',
+      IDENTITY_ERROR: 'Identity check',
+      OUTPUT_BUDGET: 'Output limit',
+      ERROR: 'Unavailable',
+      DEAD: 'Death',
+      ESCAPED: 'Escaped',
+      TIMEOUT: 'Turn limit',
+      READY: 'Ready',
+      RUNNING: 'Running'
+    }));
+    const mapStyles = {'?': 'unknown', '#': 'wall', '@': 'you', g: 'monster', O: 'monster', '+': 'item', R: 'item', '^': 'item', '>': 'item'};
+
+    try {
+      view = localStorage.getItem('dungeon-replay-style') === 'ascii' ? 'ascii' : 'pixel';
+    } catch {}
+
+    function element(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function statusLabel(status) {
+      return statuses.get(status) ?? status;
+    }
+
+    function responsive() {
+      $('resources').open = innerWidth > 760;
+      draw();
+    }
+
+    function setView(next) {
+      view = next;
+      $('pixel-view').hidden = view !== 'pixel';
+      $('cards').hidden = view !== 'ascii';
+      $('pixel').setAttribute('aria-pressed', String(view === 'pixel'));
+      $('ascii').setAttribute('aria-pressed', String(view === 'ascii'));
+      try {
+        localStorage.setItem('dungeon-replay-style', view);
+      } catch {}
+      draw();
+    }
+
+    function renderStandings(snapshots) {
+      if (snapshots.length !== 3) return;
+      const ranked = snapshots.toSorted((a, b) =>
+        (b.status === 'ESCAPED') - (a.status === 'ESCAPED') ||
+        b.relics - a.relics ||
+        b.floor - a.floor ||
+        (a.status === 'ESCAPED' && b.status === 'ESCAPED' ? a.turn - b.turn : b.hp - a.hp) ||
+        a.turn - b.turn ||
+        b.kills - a.kills ||
+        a.id.localeCompare(b.id)
+      );
+      const card = element('article', 'card ascii-standings');
+      card.append(
+        element('h2', '', 'Battle snapshot'),
+        element('p', 'standing-note', turn >= lastTurn ? 'Experiment replay ended' : 'Recorded model actions')
+      );
+      ranked.forEach((snapshot, index) => {
+        const row = element('div', 'standing');
+        const name = snapshot.name.replace('GPT 6 Luna', 'GPT-6 Luna').replace('DeepSeek V4.1 Flash', 'DeepSeek Flash');
+        const label = element('div', 'standing-name', (index + 1) + '. ' + name);
+        label.style.color = snapshot.color;
+        row.append(label, element('p', 'standing-stats', snapshot.relics + '/3 relics · ' + snapshot.hp + ' HP · T' + snapshot.turn));
+        card.append(row);
+      });
+      card.append(element('p', 'standing-note', 'Same seed · No skills · Single run, not a ranking'));
+      $('cards').append(card);
+    }
+
+    function renderMap(observation, name) {
+      const map = element('pre', 'map');
+      map.setAttribute('aria-label', name + ' recorded fog-of-war map');
+      map.append(document.createTextNode('   01234567890123456789012\n'));
+      observation.map.forEach((row, y) => {
+        map.append(document.createTextNode(String(y).padStart(2) + ' '));
+        for (const character of row) {
+          map.append(element('span', mapStyles[character] || 'floor', character));
+        }
+        map.append(document.createTextNode('\n'));
+      });
+      return map;
+    }
+
+    function renderAscii() {
+      $('cards').replaceChildren();
+      const colors = ['#ed976c', '#74cfb5', '#b8a1ec'];
+      const snapshots = data.players.map((player, index) => {
+        const step = player.steps.findLast(step => step.after.turn <= turn);
+        const state = step ? step.after : player.initialObservation;
+        const status = turn >= player.result.turn ? player.stopReason : state.status;
+        const card = element('article', 'card');
+        const identity = element('details', 'model-id');
+        identity.append(
+          element('summary', '', 'Model identifier'),
+          element('div', 'model', (player.executionProvider || 'omni') + ' / ' + player.requestedModel + ' / ' + player.executedModel)
+        );
+        const stats = [
+          'Turn ' + state.turn,
+          'Floor ' + state.floor + '/3',
+          'Relics ' + state.relics + '/3',
+          'HP ' + state.hp + '/' + state.maxHp,
+          'Potions ' + state.potions
+        ].join(' · ');
+        const action = step ? JSON.stringify(step.action) : 'Awaiting first recorded action';
+        const events = step ? step.events.map(message => message.replace(/[.!]+$/, '')).join(' · ') || 'No event' : 'Initial observation';
+        const ending = turn >= player.result.turn ? ' · ' + statusLabel(status) + (player.stopDetail ? ' · ' + player.stopDetail : '') : '';
+        card.append(
+          element('h2', '', player.name),
+          identity,
+          element('div', 'stats', stats),
+          renderMap(state, player.name),
+          element('p', 'event', 'Action: ' + action + '\n' + events + ending)
+        );
+        $('cards').append(card);
+        return {...state, id: player.id, name: player.name, color: colors[index], status};
+      });
+      renderStandings(snapshots);
+    }
+
+    function draw() {
+      if (!data) return;
+      rendered = arena.render(data, turn, innerWidth <= 1100);
+      $('arena-summary').textContent = rendered.map(state =>
+        state.id + ': turn ' + state.turn + ', ' + state.hp + ' HP, ' + state.relics + ' relics, ' + state.status
+      ).join('; ');
+      $('turn').value = turn;
+      $('position').textContent = String(turn).padStart(3, '0') + ' / ' + String(lastTurn).padStart(3, '0');
+      if (view === 'ascii') renderAscii();
+    }
+
+    function stop() {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+      $('play').textContent = 'Play replay';
+    }
+
+    function seek(next) {
+      stop();
+      turn = Math.max(0, Math.min(lastTurn, next));
+      draw();
+    }
+
+    addEventListener('resize', responsive);
+    responsive();
+    $('pixel').onclick = () => setView('pixel');
+    $('ascii').onclick = () => setView('ascii');
+    $('turn').oninput = () => seek(Number($('turn').value));
+    $('reset').onclick = () => seek(0);
+    $('speed').onchange = stop;
+    $('play').onclick = () => {
+      if (timer !== null) {
+        stop();
+        return;
+      }
+      if (turn >= lastTurn) seek(0);
+      $('play').textContent = 'Pause';
+      timer = setInterval(() => {
+        turn++;
+        draw();
+        if (turn >= lastTurn) stop();
+      }, Number($('speed').value));
+    };
+
+    function addRow(body, values) {
+      const row = element('tr');
+      for (const value of values) row.append(element('td', '', value));
+      $(body).append(row);
+    }
+
+    function populateTables() {
+      const number = value => Number.isFinite(value) ? value.toLocaleString(undefined, {maximumFractionDigits: 2}) : '—';
+      const duration = value => Number.isFinite(value)
+        ? Math.floor(Math.round(value) / 60) + 'm ' + String(Math.round(value) % 60).padStart(2, '0') + 's'
+        : '—';
+      for (const player of data.players) {
+        const result = player.result;
+        addRow('summary', [
+          player.name, statusLabel(player.stopReason), result.turn, result.floor, result.relics,
+          result.hp, result.status === 'DEAD' ? 1 : 0, player.repeatedMoves, player.invalidActions,
+          player.errors.length, player.calls.length
+        ]);
+        const timing = player.timing ?? {};
+        addRow('timing', [
+          player.name, duration(timing.elapsedSeconds), number(timing.averageSecondsPerTurn),
+          number(timing.averageSecondsPerCall), number(timing.reportedOutputTokens),
+          number(timing.averageOutputTokensPerSecond)
+        ]);
+      }
+    }
+
+    async function loadReplay() {
+      const selection = new URLSearchParams(location.search).get('experiment') ?? '1';
+      if (selection !== '1' && selection !== '2') {
+        $('notice').hidden = true;
+        $('error').textContent = 'That experiment is unavailable.';
+        $('error').hidden = false;
+        return;
+      }
+      const path = 'results/experiment-' + selection;
+      document.title = 'RogueMark · Experiment ' + selection;
+      $('experiment-label').textContent = 'Experiment ' + selection + ' / Recorded model battle';
+      $('experiment-label').hidden = false;
+
+      try {
+        const response = await fetch(path + '.json', {cache: 'no-cache'});
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const record = await response.json();
+        const max = record?.replayTurns ?? record?.turnCap;
+        if (record?.experiment !== Number(selection) || !record.players?.length || !Number.isInteger(max) || max < 0) {
+          throw new Error('Invalid replay record');
+        }
+
+        data = record;
+        lastTurn = max;
+        $('turn').max = lastTurn;
+        $('play').disabled = lastTurn === 0;
+        $('title').textContent = data.title || 'Three models. One dungeon';
+        $('seed').textContent = data.seed;
+        $('run-settings').textContent = data.difficulty.charAt(0).toUpperCase() + data.difficulty.slice(1) + ' · ' + data.turnCap + '-turn limit';
+        $('notice').textContent = data.notice;
+        $('limits').textContent = [data.notice, ...data.limits].join(' ');
+        $('prompt').textContent = data.prompt + '\n\nContext: ' + data.contextPolicy;
+        $('revision').textContent = 'Original game engine: ' + data.sourceRevision + ' · Recorded ' + data.recordedAt;
+        populateTables();
+        setView(view);
+
+        $('intro').hidden = false;
+        $('run-stamp').hidden = false;
+        $('download').href = path + '.json';
+        $('download').hidden = false;
+        $('method').href = path + '.md';
+        $('method').hidden = false;
+        $('recorded-run').hidden = false;
+        window.replayTest = {seek, data: () => data, view: () => view, rendered: () => rendered};
+      } catch {
+        data = undefined;
+        $('notice').hidden = true;
+        $('error').textContent = 'The recorded replay for Experiment ' + selection + ' is unavailable.';
+        $('error').hidden = false;
+      }
+    }
+
+    loadReplay();
+  </script>
+</body>
+</html>

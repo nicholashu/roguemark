@@ -34,3 +34,31 @@
 }
 
 .timing-heading{margin-top:32px}.timing-note{font-size:12px;color:var(--muted);margin:0 0 16px}.performance th:nth-child(2),.performance td:nth-child(2){text-align:right}.performance td:nth-child(5){color:var(--secondary)}.performance td:last-child{color:var(--accent)}
+
+.brand{min-width:0}
+.brand img{display:block;max-width:100%;height:auto}
+.index-nav{font-size:13px;white-space:nowrap}
+.experiment-index{max-width:1056px}
+.experiment-list{display:grid;gap:16px}
+.experiment{padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:16px;min-width:0}
+.experiment-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.experiment-title{margin:0;font-size:24px;letter-spacing:-.02em;overflow-wrap:anywhere}
+.experiment-status{padding:2px 0;color:var(--muted);font:12px/20px var(--mono);text-align:right}
+.experiment-description{margin-top:8px;max-width:720px}
+.experiment-facts{display:grid;grid-template-columns:max-content max-content minmax(0,1fr);gap:24px;margin:20px 0}
+.experiment-facts dt{color:var(--muted);font-size:12px;margin:0 0 4px}
+.experiment-facts dd{color:var(--text);margin:0;overflow-wrap:anywhere}
+.experiment-facts>div:nth-child(-n+2) dd{font-family:var(--mono)}
+.experiment-facts>div:nth-child(2) dd{text-transform:capitalize}
+.experiment-results th,.experiment-results td{padding-block:11px}
+.experiment-results tbody th{color:var(--text);font-size:13px;font-weight:500}
+.experiment-results tbody tr:last-child th{border-bottom:0}
+.experiment-actions{display:flex;align-items:center;gap:20px;margin-top:20px;font-size:13px}
+.watch-link{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:var(--page);font-weight:600}
+.watch-link:hover{background:#eac36e;border-color:#eac36e;color:var(--page)}
+@media(max-width:620px){
+ .experiment{padding:16px}
+ .experiment-title{font-size:20px;letter-spacing:0}
+ .experiment-facts{grid-template-columns:max-content max-content;column-gap:24px;row-gap:12px}
+ .experiment-facts>div:last-child{grid-column:1/-1}
+}
