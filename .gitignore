@@ -1,0 +1,4 @@
+results/*.checkpoint.json
+results/battle-*.json
+results/*diagnostic.json
+scripts/__pycache__/
