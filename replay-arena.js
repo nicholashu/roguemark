@@ -68,7 +68,7 @@ this.render = (data, turn, stacked=false) => {
     text(a.relics+'/3 relics · '+a.hp+' HP · T'+a.turns,x+16,yy+30,18,'#b0b2b4');
    });
    text('Same seed · No skills',x+16,y+362,18,'#92979c');
-   text('One experiment, not a general ranking',x+16,y+385,17,'#92979c');
+   text('Single run, not a ranking',x+16,y+385,17,'#92979c');
   }
  }
 
