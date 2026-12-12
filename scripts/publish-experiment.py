@@ -47,7 +47,7 @@ j['modelVerification']=json.loads(verification.read_text())
 rows=[]
 for p in j['players']:
     o=p['result'];rows.append(f"| {p['name']} | {p['stopReason']} | {o['turn']} | {o['floor']} | {p['completedFloors']} | {o['relics']} | {o['hp']} | {o['kills']} | {int(o['status']=='DEAD')} | {p['repeatedMoves']} | {p['invalidActions']} | {len(p['errors'])} | {len(p['calls'])} |")
-notes='''# Dungeon Protocol — Experiment 1
+notes='''# RogueMark — Experiment 1
 
 Three real models, independent worlds, seed 4172, hard. Every model ran through the same no-skills Pi harness. The original engine permits 420 turns; models stop on death, escape, the engine limit, or the explicit protocol/provider safeguards below. No finish is invented for an incomplete run.
 
@@ -93,3 +93,33 @@ Source revision: `'''+j['sourceRevision']+'''`. Original engine script SHA-256: 
 '''
 (ROOT/'results/experiment-1.md').write_text(notes)
 print('Exported Experiment 1:',[(p['id'],p['stopReason'],p['result']['turn']) for p in j['players']])
+
+readme="""<p><img src="logo.svg" alt="ROGUEM@RK" width="350"></p>
+
+**One dungeon. Different minds.**
+
+RogueMark compares real model actions in the seeded Dungeon Protocol roguelike.
+
+[Watch Experiment 1](https://nicholashu.github.io/roguemark/) · [Scripted baseline](https://nicholashu.github.io/roguemark/baseline.html) · [Method and results](results/experiment-1.md)
+
+## Experiment 1
+
+Three models played independent seed-4172 hard worlds through the same Pi harness with skills and tools disabled. The original engine allows 420 turns.
+
+| Model | Turns | Relics | HP | Stop |
+| --- | ---: | ---: | ---: | --- |
+"""
+for p in j['players']:
+    o=p['result'];readme+=f"| {p['name']} | {o['turn']} | {o['relics']} | {o['hp']} | {p['stopReason']} |\n"
+readme+="""
+The replay includes measured elapsed time, average seconds per turn/call and weighted Pi-reported output tokens per second. These are averages within one experiment; a single seed does not establish a general model ranking. Timeout means the dungeon objective was not completed. Previous pilots remain in Git history.
+
+## Replay and verify
+
+Serve the repository with a static HTTP server and open `index.html`. `baseline.html` runs the separately labeled scripted policies. Browser playback makes no model calls and needs no API keys.
+
+The [replay JSON](results/experiment-1.json), [method](results/experiment-1.md) and [gateway model verification](results/experiment-1-model-verification.json) document real actions, settings, usage and limitations.
+
+Verify with `node scripts/verify-replay.cjs results/experiment-1.json`, `node scripts/verify.cjs` and `python3 -m unittest discover -s scripts -p 'test_experiment*.py' -v`.
+"""
+(ROOT/'README.md').write_text(readme)
