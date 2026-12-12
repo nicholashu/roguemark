@@ -22,7 +22,7 @@ def engine_source():
     path = ROOT / ('baseline.html' if (ROOT / 'baseline.html').exists() else 'index.html')
     return path.read_text().split('<script>')[1].split('</script>')[0]
 
-def parse_pi(stdout, expected_model):
+def parse_pi(stdout, expected_model, expected_provider="omni"):
     messages = []
     for line in stdout.splitlines():
         try:
@@ -34,7 +34,7 @@ def parse_pi(stdout, expected_model):
     if len(messages) != 1:
         raise ValueError('Expected exactly one assistant message')
     m = messages[0]
-    if m.get('model') != expected_model or m.get('provider') != 'omni':
+    if m.get('model') != expected_model or m.get('provider') != expected_provider:
         raise ValueError('Unexpected Pi model/provider; no action executed')
     if any(part.get('type') == 'toolCall' for part in m.get('content', [])):
         raise ValueError('Unexpected tool request; no action executed')
@@ -89,6 +89,7 @@ class Game:
 class Player:
     def __init__(self, ident, name, model, cfg, directory, prior=None):
         self.model = model
+        self.provider = cfg.get("provider", "omni")
         self.game = Game()
         self.p = prior or {'id': ident, 'name': name, 'requestedModel': model, 'calls': [], 'steps': [], 'invalidActions': 0, 'errors': [], 'initialObservation': self.game.observation}
         self.recent = []
@@ -125,7 +126,7 @@ class Player:
         m = next(m for m in cfg['models'] if m['id'] == model)
         m = {**m, 'api': 'openai-completions', 'maxTokens': MAX_TOKENS, 'compat': {**m.get('compat', {}), **SETTINGS['compat']}}
         path = self.agent / 'models.json'
-        path.write_text(json.dumps({'providers': {'omni': {'baseUrl': cfg['baseUrl'], 'apiKey': cfg['apiKey'], 'api': 'openai-completions', 'models': [m]}}}))
+        path.write_text(json.dumps({'providers': {self.provider: {'baseUrl': cfg['baseUrl'], 'apiKey': cfg['apiKey'], 'api': 'openai-completions', 'models': [m]}}}))
         path.chmod(0o600)
         (self.agent / 'settings.json').write_text(json.dumps({'retry': {'enabled': False}, 'compaction': {'enabled': False}}))
     @property
@@ -137,7 +138,7 @@ class Player:
             user['previousResponseError'] = self.feedback
         return user
     def cli(self, user):
-        command = ['pi', '--agent-dir', str(self.agent), *FLAGS, '--provider', 'omni', '--model', self.model, '--thinking', 'low', '--system-prompt', PROMPT, '--mode', 'json', '--print', json.dumps(user, separators=(',', ':'))]
+        command = ['pi', '--agent-dir', str(self.agent), *FLAGS, '--provider', self.provider, '--model', self.model, '--thinking', 'low', '--system-prompt', PROMPT, '--mode', 'json', '--print', json.dumps(user, separators=(',', ':'))]
         return subprocess.run(command, cwd=self.work, capture_output=True, text=True, timeout=TIMEOUT)
     def finished(self):
         return self.obs['status'] in TERMINAL or self.obs['turn'] >= TURN_CAP or len(self.p['calls']) >= CALL_CAP or bool(self.fatal)
@@ -152,7 +153,7 @@ class Player:
         start = time.monotonic()
         try:
             raw = (execute or self.cli)(user)
-            answer = parse_pi(raw.stdout, self.model)
+            answer = parse_pi(raw.stdout, self.model, self.provider)
             with LOCK:
                 text = answer.pop('text')
                 entry.update(answer)

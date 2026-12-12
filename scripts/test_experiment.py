@@ -13,6 +13,13 @@ class ExperimentTests(unittest.TestCase):
     def test_wrong_model_is_rejected_before_action_parsing(self):
         with self.assertRaisesRegex(ValueError,'Unexpected Pi model'):
             e.parse_pi(fixture('{"actions":[{"type":"wait"}]}',model='other-model').stdout,'test-model')
+    def test_exact_provider_is_required_for_direct_execution(self):
+        response=json.loads(fixture('{"actions":[{"type":"wait"}]}').stdout)
+        response['message']['provider']='deepseek-direct'
+        text=json.dumps(response)
+        self.assertEqual(e.parse_pi(text,'test-model','deepseek-direct')['provider'],'deepseek-direct')
+        with self.assertRaisesRegex(ValueError,'Unexpected Pi model'):
+            e.parse_pi(text,'test-model','omni')
     def test_failed_response_never_moves_and_feedback_allows_recovery(self):
         cfg={'baseUrl':'http://test.invalid','apiKey':'test-only','models':[{'id':'test-model'}]}
         with tempfile.TemporaryDirectory() as td:
