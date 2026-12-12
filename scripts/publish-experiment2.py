@@ -135,7 +135,7 @@ RogueMark records real model decisions in the seeded Dungeon Protocol roguelike.
 
 Both experiments use independent seed-4172 hard worlds, the unchanged 420-turn engine, the same Pi/no-skills protocol and low reasoning requested. DeepSeek connects directly to its official API; Luna and Haiku use OmniRoute. Experiment 1's original DeepSeek high-effort routing error is documented and superseded by its corrected low-effort run. A single run per model and seed is not a statistical ranking; provider reasoning is not independently attested.
 
-The site replays recorded observations without model calls or API keys. It includes outcome tables, total runtime, average seconds per turn/call and weighted Pi-reported output tokens/sec. 
+The site replays recorded observations without model calls or API keys. It includes outcome tables, total runtime, average seconds per turn/call and weighted Pi-reported output tokens/sec.
 
 ## Verify
 

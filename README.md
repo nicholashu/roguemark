@@ -2,26 +2,22 @@
 
 **One dungeon. Different minds.**
 
-RogueMark compares real model actions in the seeded Dungeon Protocol roguelike.
+RogueMark records real model decisions in the seeded Dungeon Protocol roguelike. [Browse the experiments](https://nicholashu.github.io/roguemark/) or open the separate [scripted baseline](https://nicholashu.github.io/roguemark/baseline.html).
 
-[Watch Experiment 1](https://nicholashu.github.io/roguemark/) · [Scripted baseline](https://nicholashu.github.io/roguemark/baseline.html) · [Method and results](results/experiment-1.md)
+| Experiment | Context | Replay | Method |
+| --- | --- | --- | --- |
+| 1 | Current known map and eight recent detailed turns | [Watch](https://nicholashu.github.io/roguemark/replay.html?experiment=1) | [Results and controls](results/experiment-1.md) |
+| 2 | Current known map, eight recent detailed turns and complete compact own-turn history | [Watch](https://nicholashu.github.io/roguemark/replay.html?experiment=2) | [Results and comparison](results/experiment-2.md) |
 
-## Experiment 1
+Both experiments use independent seed-4172 hard worlds, the unchanged 420-turn engine, the same Pi/no-skills protocol and low reasoning requested. DeepSeek connects directly to its official API; Luna and Haiku use OmniRoute. Experiment 1's original DeepSeek high-effort routing error is documented and superseded by its corrected low-effort run. A single run per model and seed is not a statistical ranking; provider reasoning is not independently attested.
 
-Three models played independent seed-4172 hard worlds through the same Pi harness with skills and tools disabled. The original engine allows 420 turns.
+The site replays recorded observations without model calls or API keys. It includes outcome tables, total runtime, average seconds per turn/call and weighted Pi-reported output tokens/sec.
 
-| Model | Turns | Relics | HP | Stop |
-| --- | ---: | ---: | ---: | --- |
-| GPT 6 Luna | 420 | 0 | 15 | TIMEOUT |
-| DeepSeek V4.1 Flash | 420 | 1 | 16 | TIMEOUT |
-| Haiku 5.5 | 420 | 2 | 2 | TIMEOUT |
+## Verify
 
-DeepSeek was rerun directly with audited low-effort requests after OmniRoute was found rewriting its original low requests to high. Luna and Haiku retain their original Pi/OmniRoute runs. The network paths differ. The replay includes measured elapsed time, average seconds per turn/call and weighted Pi-reported output tokens per second. These are averages within one experiment; a single seed does not establish a general model ranking. Timeout means the dungeon objective was not completed. Previous pilots remain in Git history.
+- `node scripts/verify-replay.cjs results/experiment-1.json`
+- `node scripts/verify-replay.cjs results/experiment-2.json`
+- `node scripts/verify.cjs`
+- `python3 -m unittest discover -s scripts -p 'test_experiment*.py' -v`
 
-## Replay and verify
-
-Serve the repository with a static HTTP server and open `index.html`. `baseline.html` runs the separately labeled scripted policies. Browser playback makes no model calls and needs no API keys.
-
-The [replay JSON](results/experiment-1.json), [method](results/experiment-1.md) and [gateway model verification](results/experiment-1-model-verification.json) document real actions, settings, usage and limitations.
-
-Verify with `node scripts/verify-replay.cjs results/experiment-1.json`, `node scripts/verify.cjs` and `python3 -m unittest discover -s scripts -p 'test_experiment*.py' -v`.
+The experiment manifest is [results/experiments.json](results/experiments.json). Replay JSON, per-call wire audits, prompts, source hashes and limitations are linked from each experiment's method. Public records exclude credentials, headers, hidden worlds and raw provider response logs. Previous pilots remain in Git history.
