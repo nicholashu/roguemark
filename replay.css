@@ -59,6 +59,6 @@
 @media(max-width:620px){
  .experiment{padding:16px}
  .experiment-title{font-size:20px;letter-spacing:0}
- .experiment-facts{grid-template-columns:max-content max-content;column-gap:24px;row-gap:12px}
+ .experiment-facts{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:24px;row-gap:12px}
  .experiment-facts>div:last-child{grid-column:1/-1}
 }
