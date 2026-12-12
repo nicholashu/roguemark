@@ -36,21 +36,27 @@ The user requested the finished design pass and a demonstration, so this pass pr
 3. Icons: keep text controls; no decorative icons or emoji
 4. Copy: restore the product name, describe the actual dungeon replay, shorten playback/resource labels and retain full caveats under Run notes
 5. Type: system interface plus mono counters, 400/500 weights, sentence-case labels, tabular numbers and readable canvas labels
-6. Layout: preserve section order; put controls and arena in one console; collapse archive navigation on phones and show one model at a time in the compact arena
+6. Layout: preserve section order; put controls and arena in one console; collapse archive navigation on phones and stack all model panels in the compact arena
 7. Details: 16px console / 12px groups / 8px controls, aligned numeric columns, visible keyboard focus and quiet selected states
 8. Visuals: preserve pixel tiles, sprites, items and fog of war; no generated image or model rerun
 9. Motion: named colour/border/background transitions only, one 160ms easing curve and reduced-motion support; playback still advances only recorded frames
 
 ## Acceptance
 
-Check desktop and compact layouts, both style choices, persistent style selection, mobile model selection, play/pause/seek/reset, the turn-54 relic transition, unknown-map masking and unchanged recorded outcomes. The original game engine and all model result JSON remain unchanged.
+Check desktop and compact layouts, both style choices, persistent style selection, all models in compact view, play/pause/seek/reset, the turn-54 relic transition, unknown-map masking and unchanged recorded outcomes. The original game engine and all model result JSON remain unchanged.
 
 ## Verification receipt
 
 - Desktop review at 1280px: comparison arena, toolbar, results hierarchy and quiet navigation
-- Phone review at 390px: focused model selection, arena fits without clipping, labels remain at least 11px after canvas scaling
+- Phone review at 390px: all three model panels, arena fits without clipping, labels remain at least 11px after canvas scaling
 - Browser checks: both styles preserve turn 54 and its real relic state; all numeric columns align right; no document overflow
 - Static checks: both scripts parse, `git diff --check` passes, original game script and recorded JSON files are unchanged
 - The native 15px dungeon tile grid remains artwork; the surrounding interface uses the 4px spacing rhythm
 
 No image prompt was needed: the actual dungeon replay is the product visual. No story video was requested.
+
+## Comparison consistency correction
+
+Both styles retain every model at every viewport. The pixel arena and ASCII cards stack all players on compact screens, with no model selector. Wide screens retain the side-by-side comparison. Switching style preserves the recorded turn and player states.
+
+Correction verification: at 390px and 1280px, browser canvas pixel checks find each of the three recorded player sprites. Both styles have three models and preserve the selected turn/state. Compact pixel view stacks all three panels and retains the recorded ranking; the model selector has been removed.

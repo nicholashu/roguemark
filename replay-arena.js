@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 window.ReplayArena = function(canvas) {
-const ctx=canvas.getContext('2d'),W=23,H=19;const crop=document.createElement('canvas');crop.width=376;crop.height=568;const cropCtx=crop.getContext('2d');
+const ctx=canvas.getContext('2d'),W=23,H=19;const panels=[];
 const key=(x,y)=>y*W+x,xy=k=>[k%W,Math.floor(k/W)];
 let agents=[],seed='',difficulty='',round=0,done=false,minimumText=13;
 const colors=['#ed976c','#74cfb5','#b8a1ec'];
@@ -19,8 +19,8 @@ function draw(){rect(0,0,1200,720,'#101214');text('Dungeon Protocol',24,24,19,'#
  const sy=my+mapH+20;line(x+14,sy-5,x+cardW-14,sy-5,'#2c3034');[['Floor',a.floor+'/3'],['Relics',a.relics+'/3'],['Kills',a.kills],['Turns',a.turns]].forEach(([label,val],j)=>{let xx=x+14+j*89;text(label,xx,sy+10,10,'#809397');text(val,xx,sy+31,20,j===1?'#eac36e':'#e2e6d7','left',true)});line(x+14,sy+47,x+cardW-14,sy+47,'#2c3034');text('Action',x+14,sy+61,10,'#809397');text(trunc(a.action,36),x+14,sy+78,13,a.color,'left',true);for(let j=0;j<3;j++)text(a.logs[j]?'› '+trunc(a.logs[j],43):'·',x+14,sy+98+j*14,11,'#9eb0af');});
  line(24,660,1176,660,'#2c3034');text('Recorded rank',24,679,11,'#d6b779','left',true);leaders.forEach((a,i)=>{text((i+1)+'. '+a.name+'  '+a.relics+'/3 relics',165+i*332,679,12,a.color,'left',true)});text('Ranking: escape → relics → floor → HP / turns',24,702,10,'#74868b');text('Real Pi calls · Recorded observations',1176,702,10,'#74868b','right')}
 
-this.render = (data, turn, focusedId=null) => {
- canvas.width=1200;canvas.height=720;minimumText=focusedId?Math.max(13,Math.ceil(4400/(canvas.clientWidth||400))):13;canvas.dataset.focusedModel=focusedId||'all';canvas.setAttribute('aria-label','Recorded model dungeon replay');
+this.render = (data, turn, stacked=false) => {
+ canvas.width=1200;canvas.height=720;minimumText=stacked?Math.max(13,Math.ceil(4400/(canvas.clientWidth||400))):13;canvas.dataset.modelCount=String(data.players.length);canvas.dataset.layout=stacked?'stacked':'wide';canvas.setAttribute('aria-label','Recorded model dungeon replay');
  seed=String(data.seed);difficulty=data.difficulty;round=turn;
  done=turn >= (data.replayTurns??data.turnCap);
  agents=data.players.map((p,i)=>{
@@ -35,12 +35,19 @@ this.render = (data, turn, focusedId=null) => {
    action:actionText,logs:steps.flatMap(s=>s.events).reverse().slice(0,3).map(message=>message.replace(/[.!]+$/,''))};
  });
  draw();
- if(focusedId){
-  const index=Math.max(0,agents.findIndex(a=>a.id===focusedId)),x=24+index*388+(3-agents.length)*194;
-  cropCtx.clearRect(0,0,376,568);cropCtx.drawImage(canvas,x,78,376,568,0,0,376,568);
-  canvas.width=400;canvas.height=640;canvas.setAttribute('aria-label','Recorded dungeon replay: '+agents[index].name);rect(0,0,400,640,'#101214');ctx.drawImage(crop,12,44);
+ if(stacked){
+  agents.forEach((a,index)=>{
+   if(!panels[index]){const panel=document.createElement('canvas');panel.width=376;panel.height=568;panels[index]=panel}
+   const x=24+index*388+(3-agents.length)*194,panelCtx=panels[index].getContext('2d');
+   panelCtx.clearRect(0,0,376,568);panelCtx.drawImage(canvas,x,78,376,568,0,0,376,568);
+  });
+  const footer=44+agents.length*584;canvas.width=400;canvas.height=footer+104;
+  canvas.setAttribute('aria-label','Recorded dungeon replay: all '+agents.length+' models');rect(0,0,400,canvas.height,'#101214');
   text('Seed '+seed,12,20,13,'#92979c');text('Turn '+String(turn).padStart(3,'0'),388,20,13,'#d4ae69','right');
+  agents.forEach((a,index)=>ctx.drawImage(panels[index],12,44+index*584));
+  text('Recorded rank',12,footer+12,13,'#92979c');rank().forEach((a,i)=>text((i+1)+'. '+a.name+' · '+a.relics+'/3 relics',12,footer+36+i*20,13,a.color));
  }
+
  // Expose only the rendered record for accessible summaries and verification.
  return agents.map(a=>({id:a.id,turn:a.turns,hp:a.hp,relics:a.relics,status:a.status}));
 };
