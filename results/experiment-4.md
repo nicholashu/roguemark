@@ -6,7 +6,7 @@ Experiment 4 · Hey, Listen! · Seed 4172 · Recorded real model actions
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | GPT 6 Luna | CALL_CAP | 389 | 2 | 1 | 17 | 218 | 420 | 1 |
 | DeepSeek V4.1 Flash | ESCAPED | 298 | 3 | 3 | 10 | 46 | 259 | 0 |
-| Haiku 5.5 | PROVIDER_ERROR | 127 | 3 | 2 | 20 | 11 | 141 | 0 |
+| Haiku 5.5 | ESCAPED | 211 | 3 | 3 | 19 | 37 | 223 | 0 |
 
 ## Protocol and limitations
 
@@ -19,4 +19,4 @@ Experiment 4 · Hey, Listen! · Seed 4172 · Recorded real model actions
 - DeepSeek V4.1 Flash: 0 attempts; 0 accepted; advisor call seconds 0.00.
 - Haiku 5.5: 0 attempts; 0 accepted; advisor call seconds 0.00.
 
-Source revision: ea0830f4f0a81d4953622d98aef9106d44874da4. Recorded 2026-12-13T03:17:57.780221+00:00. Verify via python3 scripts/publish456.py 4 --verify-only (local checkpoints and request audits required).
+Source revision: ea0830f4f0a81d4953622d98aef9106d44874da4. Recorded 2026-12-13T07:43:35.108852+00:00. Verify via python3 scripts/publish456.py 4 --verify-only (local checkpoints and request audits required).
