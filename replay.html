@@ -6,7 +6,7 @@
   <title>RogueMark · Recorded replay</title>
   <meta name="description" content="Watch three real models play independent copies of the same seeded dungeon.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="replay.css?v=journal-history-pixel">
+  <link rel="stylesheet" href="replay.css?v=experiments456">
 </head>
 <body>
   <main>
@@ -17,7 +17,6 @@
           <summary>Runs &amp; files</summary>
           <nav class="resource-links" aria-label="Run resources">
             <a href="index.html">Experiments</a>
-            <a href="baseline.html">Scripted baseline</a>
             <a id="download" download hidden>Replay JSON</a>
             <a id="method" hidden>Method</a>
           </nav>
@@ -73,6 +72,7 @@
         <span><code>?</code> Unknown</span><span><code>#</code> Wall</span>
       </div>
       <p class="legend-note">Tiles and items stay in memory · Monsters appear only while visible</p>
+      <section id="guidance" class="guidance" hidden><div class="section-heading"><h2 id="guidance-title">Guidance</h2></div><p id="guidance-note" class="timing-note"></p><div id="guidance-cards" class="guidance-cards"></div></section>
       <details class="explorer-logs" id="explorer-logs" open hidden>
         <summary>Explorer logs</summary>
         <p class="explorer-logs-note">Models write after batches of actions. Their entries describe what they saw and what they plan to do, and can contain mistakes. Long entries scroll within each parchment.</p>
@@ -89,7 +89,7 @@
           </table>
         </div>
         <div class="section-heading timing-heading"><h2>Execution averages</h2><span>End-to-end Pi calls</span></div>
-        <p class="timing-note">Time includes Pi startup and the recorded provider path. Output includes reported reasoning.<span id="log-timing-note" hidden> Experiment 3 includes both action and log calls.</span></p>
+        <p class="timing-note">Time includes Pi startup and the recorded provider path. Output includes reported reasoning.<span id="log-timing-note" hidden> Explorer-log trials include both action and log calls. Fairy / retrospective calls are reported separately.</span></p>
         <div class="summary performance">
           <table>
             <thead>
@@ -116,7 +116,7 @@
     </div>
     <div class="journal-history" id="journal-history" tabindex="0" aria-label="Journal entries"></div>
   </dialog>
-  <script src="replay-arena.js?v=experiment-1-3"></script>
+  <script src="replay-arena.js?v=experiments456"></script>
   <script>
     'use strict';
 
@@ -313,6 +313,38 @@
       }
     }
 
+    let guidanceCards = [];
+    function populateGuidance() {
+      const fairy = data.experiment === 4;
+      $('guidance').hidden = false;
+      $('guidance-title').textContent = fairy ? 'Tip fairies' : 'New Game+ · Prior-run lessons';
+      $('guidance-note').textContent = fairy ? 'Sol 6.2 · One consultation attempt per floor. Advice appears only after its recorded request.' : 'Model-specific retrospective based on Experiments 1–3, with no prior map coordinates supplied.';
+      if (!fairy && data.arm !== 'control') {
+        const control = element('a', 'watch-link', 'Watch matched no-retrospective control');
+        control.href = 'replay.html?experiment=5&arm=control'; $('guidance-note').after(control);
+      }
+      guidanceCards = data.players.map(player => {
+        const card = element('article','guidance-card'), icon = element('span','fairy-orb', fairy ? '✦' : '▤');
+        icon.setAttribute('aria-hidden','true');
+        const head=element('h3','','');head.append(icon,document.createTextNode(' '+player.name));
+        const stamp=element('p','guidance-stamp',''),body=element('p','guidance-text','');
+        card.append(head,stamp,body); $('guidance-cards').append(card);
+        return {player,card,stamp,body};
+      });
+    }
+    function renderGuidance() {
+      if(!data || !guidanceCards.length)return;
+      for(const {player,card,stamp,body} of guidanceCards){
+        if(data.experiment===5){stamp.textContent=data.arm==='control'?'Control · No retrospective':'Available from turn 0';body.textContent=player.retrospective || 'No prior-run lessons supplied.';continue}
+        const entries=(player.consultations||[]).filter(a=>a.turn<=turn);
+        const state=player.steps.findLast(s=>s.after.turn<=turn)?.after||player.initialObservation;
+        const latest=entries.at(-1),used=entries.some(a=>a.floor===state.floor);
+        stamp.textContent='Floor '+state.floor+' · '+(used?'Fairy spent':'Fairy available')+' · '+entries.length+'/3 attempts';
+        card.classList.toggle('fairy-active',!!latest && turn-latest.turn<=4);
+        body.textContent=latest ? 'Turn '+latest.turn+' / Floor '+latest.floor+' · '+(latest.advice||'No valid advice received') : 'Awaiting a request from the agent.';
+      }
+    }
+
     function draw() {
       if (!data) return;
       rendered = arena.render(data, turn, innerWidth <= 1100);
@@ -323,6 +355,7 @@
       $('position').textContent = String(turn).padStart(3, '0') + ' / ' + String(lastTurn).padStart(3, '0');
       if (view === 'ascii') renderAscii();
       renderExplorerLogs();
+      renderGuidance();
     }
 
     function stop() {
@@ -387,13 +420,15 @@
 
     async function loadReplay() {
       const selection = new URLSearchParams(location.search).get('experiment') ?? '1';
-      if (!['1', '2', '3'].includes(selection)) {
+      if (selection === '6') { location.replace('party.html'); return; }
+      if (!['1', '2', '3', '4', '5'].includes(selection)) {
         $('notice').hidden = true;
         $('error').textContent = 'That experiment is unavailable.';
         $('error').hidden = false;
         return;
       }
-      const path = 'results/experiment-' + selection;
+      const control = selection === '5' && new URLSearchParams(location.search).get('arm') === 'control';
+      const path = 'results/experiment-' + selection + (control ? '-control' : '');
       document.title = 'RogueMark · Experiment ' + selection;
       $('experiment-label').textContent = 'Experiment ' + selection + ' / Recorded model battle';
       $('experiment-label').hidden = false;
@@ -419,7 +454,8 @@
         $('prompt').textContent = data.prompt + '\n\nContext: ' + data.contextPolicy;
         $('revision').textContent = 'Original game engine: ' + data.sourceRevision + ' · Recorded ' + data.recordedAt;
         populateTables();
-        if (data.experiment === 3) populateExplorerLogs();
+        if ([3,4,5].includes(data.experiment)) populateExplorerLogs();
+        if ([4,5].includes(data.experiment)) populateGuidance();
         setView(view);
 
         $('intro').hidden = false;
