@@ -20,7 +20,7 @@ const wrap=native=>async (input,init)=>{
  if(process.env.ROGUE_PARTY_SCHEMA==='1'){
   if(value.phase!=='party'||!value.observation?.legalActions?.length||body.tools?.length)throw Error('Invalid structured party request');
   const schema=JSON.parse(fs.readFileSync(new URL('./party-response.schema.json',import.meta.url),'utf8'));
-  schema.properties.action.enum=value.observation.legalActions;
+  schema.properties.action.anyOf=value.observation.legalActions.map(action=>({type:'object',properties:Object.fromEntries(Object.entries(action).map(([key,v])=>[key,{type:Number.isInteger(v)?'integer':'string',enum:[v]}])),required:Object.keys(action),additionalProperties:false}));
   const format={type:'json_schema',name:'party_turn',strict:true,schema};
   if(responses)body.text={...body.text,format};
   else body.response_format={type:'json_schema',json_schema:{name:format.name,strict:true,schema}};

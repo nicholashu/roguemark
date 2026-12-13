@@ -34,8 +34,13 @@ class StructuredPartyTests(unittest.TestCase):
                 self.assertEqual(out['calls'],1);self.assertIsNone(out['error'])
                 wire=out['wire'];fmt=wire['text']['format'] if api=='openai-responses' else wire['response_format']['json_schema']
                 schema=fmt['schema']
-                self.assertEqual(schema['properties']['action']['enum'],self.user['observation']['legalActions'])
-                self.assertNotIn({'type':'move','dir':0},schema['properties']['action']['enum'])
+                branches=schema['properties']['action']['anyOf']
+                actions=[{k:v['enum'][0] for k,v in branch['properties'].items()} for branch in branches]
+                self.assertEqual(actions,self.user['observation']['legalActions'])
+                self.assertNotIn({'type':'move','dir':0},actions)
+                for branch in branches:
+                    self.assertFalse(branch['additionalProperties'])
+                    self.assertEqual(set(branch['required']),set(branch['properties']))
                 self.assertTrue(fmt['strict']);self.assertFalse(schema['additionalProperties'])
                 self.assertEqual(schema['properties']['message']['maxLength'],280)
                 self.assertEqual(set(schema['required']),{'action','message'})

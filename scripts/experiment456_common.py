@@ -12,7 +12,7 @@ def canonical(x):
 def party_response_schema(legal):
     if not legal:raise ValueError('No legal party actions')
     schema=json.loads((base.ROOT/'scripts/party-response.schema.json').read_text())
-    schema['properties']['action']['enum']=copy.deepcopy(legal)
+    schema['properties']['action']['anyOf']=[{'type':'object','properties':{k:{'type':'integer' if type(v) is int else 'string','enum':[v]} for k,v in action.items()},'required':list(action),'additionalProperties':False} for action in legal]
     return schema
 def load_config():
     omni=json.loads((pathlib.Path.home()/'.pi/agent/models.json').read_text())['providers']['omni']

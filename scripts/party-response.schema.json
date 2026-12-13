@@ -1,7 +1,7 @@
 {
   "type": "object",
   "properties": {
-    "action": {"type": "object", "enum": []},
+    "action": {"anyOf": []},
     "message": {"type": "string", "maxLength": 280}
   },
   "required": ["action", "message"],
