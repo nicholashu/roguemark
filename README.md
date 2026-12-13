@@ -31,3 +31,14 @@ The experiment manifest is [results/experiments.json](results/experiments.json).
 ## Run Experiments 4–6
 
 Use the configured Pi and OmniRoute/direct DeepSeek credentials on the runner host. The new runners are `scripts/experiment45.py` (E4/E5), `scripts/experiment6.py` (E6) and `scripts/publish456.py` (verification and publication). Run `python3 scripts/experiment45.py --help`, `python3 scripts/experiment6.py --help` and `python3 scripts/publish456.py --help` for the exact CLI. Never publish fabricated results or private credentials. Planned experiments are not presented as recorded battles.
+
+## Experiment 6b: schema-constrained replies
+
+E6b starts a separate shared-dungeon trial using the same seed, models, low reasoning, prompt, game rules and budgets as E6. Each request supplies a JSON Schema requiring one currently legal action and a message of at most 280 characters, with no additional fields. Local action validation remains in place. The actual outgoing schema is hashed and verified before publication.
+
+DeepSeek uses its official Responses API for JSON Schema output; Luna and Haiku use Chat Completions through the configured OmniRoute provider. No sampling settings change. E6 records are retained separately.
+
+- Run: `python3 scripts/experiment6.py --variant 6b`
+- Resume: `python3 scripts/experiment6.py --variant 6b --resume`
+- Verify/publish: `python3 scripts/publish456.py 6b`
+- Replay after publication: `party.html?experiment=6b`

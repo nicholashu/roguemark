@@ -36,12 +36,15 @@ class PartyGame:
 def compact(calls):
     return [{'round':c['input']['observation']['round'],'floor':c['input']['observation']['floor'],'position':[c['input']['observation']['x'],c['input']['observation']['y']],'action':c.get('action'),'message':c.get('message',''),'events':c.get('events',[]),'error':c.get('error') or c.get('validationError')} for c in calls]
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--resume',action='store_true');ap.add_argument('--seed',default='4172');args=ap.parse_args()
-    path=e.ROOT/'results/experiment-6.checkpoint.json'
+    ap=argparse.ArgumentParser();ap.add_argument('--resume',action='store_true');ap.add_argument('--seed',default='4172');ap.add_argument('--variant',choices=['6','6b'],default='6');args=ap.parse_args()
+    experiment='6b' if args.variant=='6b' else 6
+    tag=f'experiment-{experiment}'
+    path=e.ROOT/f'results/{tag}.checkpoint.json'
     if path.exists()!=args.resume:raise RuntimeError('Use --resume only for an existing checkpoint')
     selections,_,_=load_config()
     settings={**copy.deepcopy(e.SETTINGS),'contextPolicy':'own fog-of-war memory, visible teammates, public party status, last 12 actual broadcasts, complete compact own decision history','roundCap':420,'callCapPerPlayer':420,'actionsPerCall':1,'messageCharacters':280,'initiative':'rotates by round','monsterPhase':'once per round; nearest living target','teamRelics':True,'cooccupancy':True}
-    prov={'experiment':6,'seed':args.seed,'difficulty':'hard','prompt':PROMPT,'settings':settings,'engineScriptSha256':hashlib.sha256(e.engine_source().encode()).hexdigest(),'partyEngineHash':hashlib.sha256((e.ROOT/'scripts/party-engine.cjs').read_bytes()).hexdigest(),'runnerHash':hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()}
+    if experiment=='6b':settings['responseContract']={'format':'json_schema','strict':True,'legalActionEnum':True,'messageCharacters':280,'schemaTemplateSha256':hashlib.sha256((e.ROOT/'scripts/party-response.schema.json').read_bytes()).hexdigest()}
+    prov={'experiment':experiment,'seed':args.seed,'difficulty':'hard','prompt':PROMPT,'settings':settings,'engineScriptSha256':hashlib.sha256(e.engine_source().encode()).hexdigest(),'partyEngineHash':hashlib.sha256((e.ROOT/'scripts/party-engine.cjs').read_bytes()).hexdigest(),'runnerHash':hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()}
     game=PartyGame(args.seed)
     meta=json.loads(path.read_text()) if args.resume else {**prov,'schema':'roguemark-party-v1','startedAt':e.utc(),'sourceRevision':subprocess.check_output(['git','rev-parse','HEAD'],cwd=e.ROOT,text=True).strip(),'piVersion':subprocess.check_output(['pi','--version'],text=True).strip(),'players':[{'id':i,'name':n,'requestedModel':m,'executionProvider':cfg.get('provider','omni'),'calls':[]} for i,n,m,cfg in selections],'initial':game.state['frame'],'turns':[]}
     if any(meta.get(k)!=v for k,v in prov.items()) or meta.get('completedAt'):game.close();raise ValueError('Checkpoint mismatch or already complete')
@@ -62,7 +65,7 @@ def main():
             pending.update(frame=out['frame'],events=out['frame']['events'],action=None,message='')
             meta['turns'].append(pending);players[pending['id']]['calls'].append({k:v for k,v in pending.items() if k!='frame'});save()
         with tempfile.TemporaryDirectory(prefix='roguemark-party-') as td:
-            clients={i:Client(i,m,cfg,pathlib.Path(td),PROMPT,audit=e.ROOT/f'results/experiment-6-{i}.audit.checkpoint.json') for i,_,m,cfg in selections}
+            clients={i:Client(i,m,cfg,pathlib.Path(td),PROMPT,audit=e.ROOT/f'results/{tag}-{i}.audit.checkpoint.json',structured_output=experiment=='6b') for i,_,m,cfg in selections}
             while not game.state['ended']:
                 obs=game.state['observation'];ident=obs['id'];p=players[ident]
                 if len(p['calls'])>=420:raise ValueError('Player call cap exceeded before game ended')
@@ -73,7 +76,7 @@ def main():
                 action=None;message=''
                 if text is not None:
                     try:action,message=parse_party(text,obs['legalActions'])
-                    except (ValueError,TypeError,UnicodeError):entry['validationError']='Invalid party action or message'
+                    except (ValueError,TypeError,UnicodeError) as err:entry['validationError']='Invalid party action or message';entry['validationDetail']=str(err)[:160]
                 result=game.step({'id':ident,'action':action,'message':message})
                 entry.update(action=action,message=message,frame=result['frame'],events=result['frame']['events'])
                 meta['turns'].append(entry);p['calls'].append({k:v for k,v in entry.items() if k!='frame'});meta.pop('pending',None);save()

@@ -420,7 +420,7 @@
 
     async function loadReplay() {
       const selection = new URLSearchParams(location.search).get('experiment') ?? '1';
-      if (selection === '6') { location.replace('party.html'); return; }
+      if (['6','6b'].includes(selection)) { location.replace('party.html?experiment=' + selection); return; }
       if (!['1', '2', '3', '4', '5'].includes(selection)) {
         $('notice').hidden = true;
         $('error').textContent = 'That experiment is unavailable.';
