@@ -1,1 +1,145 @@
-{"experiments":[{"number":1,"title":"Eight-turn memory","description":"Baseline context, with the corrected direct-API DeepSeek low run. See the method for reasoning verification limits.","status":"complete","seed":"4172","difficulty":"hard","contextPolicy":"Current known map and eight recent detailed turns","replayFile":"results/experiment-1.json","methodFile":"results/experiment-1.md","results":[{"name":"GPT 6 Luna","status":"TIMEOUT","turn":420,"floor":1,"relics":0,"hp":15},{"name":"DeepSeek V4.1 Flash","status":"TIMEOUT","turn":420,"floor":2,"relics":1,"hp":16},{"name":"Haiku 5.5","status":"TIMEOUT","turn":420,"floor":3,"relics":2,"hp":2}]},{"number":2,"title":"Full turn history","description":"Same dungeon and settings, with a compact log of every prior own turn available at each decision.","status":"complete","seed":"4172","difficulty":"hard","contextPolicy":"Current known map, eight recent detailed turns and complete compact own-turn history","replayFile":"results/experiment-2.json","methodFile":"results/experiment-2.md","results":[{"name":"GPT 6 Luna","status":"TIMEOUT","turn":420,"floor":2,"relics":2,"hp":16},{"name":"DeepSeek V4.1 Flash","status":"ESCAPED","turn":320,"floor":3,"relics":3,"hp":8},{"name":"Haiku 5.5","status":"ESCAPED","turn":262,"floor":3,"relics":3,"hp":9}]},{"number":3,"title":"Explorer logs","description":"Each model keeps its own notes after actual action batches. Journal calls share the model-call budget.","status":"complete","seed":"4172","difficulty":"hard","contextPolicy":"Current map, full own-turn history and model-written explorer log","replayFile":"results/experiment-3.json","methodFile":"results/experiment-3.md","results":[{"name":"GPT 6 Luna","status":"TIMEOUT","turn":420,"floor":3,"relics":3,"hp":13},{"name":"DeepSeek V4.1 Flash","status":"ESCAPED","turn":276,"floor":3,"relics":3,"hp":11},{"name":"Haiku 5.5","status":"ESCAPED","turn":227,"floor":3,"relics":3,"hp":8}]}]}
+{
+  "experiments": [
+    {
+      "number": 1,
+      "title": "Eight-turn memory",
+      "description": "Baseline context, with the corrected direct-API DeepSeek low run. See the method for reasoning verification limits.",
+      "status": "complete",
+      "seed": "4172",
+      "difficulty": "hard",
+      "contextPolicy": "Current known map and eight recent detailed turns",
+      "replayFile": "results/experiment-1.json",
+      "methodFile": "results/experiment-1.md",
+      "results": [
+        {
+          "name": "GPT 6 Luna",
+          "status": "TIMEOUT",
+          "turn": 420,
+          "floor": 1,
+          "relics": 0,
+          "hp": 15
+        },
+        {
+          "name": "DeepSeek V4.1 Flash",
+          "status": "TIMEOUT",
+          "turn": 420,
+          "floor": 2,
+          "relics": 1,
+          "hp": 16
+        },
+        {
+          "name": "Haiku 5.5",
+          "status": "TIMEOUT",
+          "turn": 420,
+          "floor": 3,
+          "relics": 2,
+          "hp": 2
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "title": "Full turn history",
+      "description": "Same dungeon and settings, with a compact log of every prior own turn available at each decision.",
+      "status": "complete",
+      "seed": "4172",
+      "difficulty": "hard",
+      "contextPolicy": "Current known map, eight recent detailed turns and complete compact own-turn history",
+      "replayFile": "results/experiment-2.json",
+      "methodFile": "results/experiment-2.md",
+      "results": [
+        {
+          "name": "GPT 6 Luna",
+          "status": "TIMEOUT",
+          "turn": 420,
+          "floor": 2,
+          "relics": 2,
+          "hp": 16
+        },
+        {
+          "name": "DeepSeek V4.1 Flash",
+          "status": "ESCAPED",
+          "turn": 320,
+          "floor": 3,
+          "relics": 3,
+          "hp": 8
+        },
+        {
+          "name": "Haiku 5.5",
+          "status": "ESCAPED",
+          "turn": 262,
+          "floor": 3,
+          "relics": 3,
+          "hp": 9
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "title": "Explorer logs",
+      "description": "Each model keeps its own notes after actual action batches. Journal calls share the model-call budget.",
+      "status": "complete",
+      "seed": "4172",
+      "difficulty": "hard",
+      "contextPolicy": "Current map, full own-turn history and model-written explorer log",
+      "replayFile": "results/experiment-3.json",
+      "methodFile": "results/experiment-3.md",
+      "results": [
+        {
+          "name": "GPT 6 Luna",
+          "status": "TIMEOUT",
+          "turn": 420,
+          "floor": 3,
+          "relics": 3,
+          "hp": 13
+        },
+        {
+          "name": "DeepSeek V4.1 Flash",
+          "status": "ESCAPED",
+          "turn": 276,
+          "floor": 3,
+          "relics": 3,
+          "hp": 11
+        },
+        {
+          "name": "Haiku 5.5",
+          "status": "ESCAPED",
+          "turn": 227,
+          "floor": 3,
+          "relics": 3,
+          "hp": 8
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "title": "Hey, Listen!",
+      "description": "One optional Sol 6.2 max-reasoning consultation per floor; same seeded solo dungeon and explorer journal.",
+      "seed": "4172",
+      "contextPolicy": "Experiment 3 plus optional, floor-limited advisor",
+      "difficulty": "hard",
+      "status": "planned",
+      "results": []
+    },
+    {
+      "number": 5,
+      "title": "New Game+",
+      "description": "Model-specific retrospective from Experiments 1–3, on an unseen seed with a matched no-retrospective control.",
+      "seed": "9821",
+      "contextPolicy": "Experiment 3 plus model-specific prior-run lessons",
+      "difficulty": "hard",
+      "status": "planned",
+      "results": []
+    },
+    {
+      "number": 6,
+      "title": "The Fellowship",
+      "description": "Three agents cooperate in a shared dungeon, with real messages, shared relics and monsters.",
+      "seed": "4172",
+      "contextPolicy": "Own fog-of-war memory and bounded team messages",
+      "difficulty": "hard",
+      "status": "planned",
+      "results": []
+    }
+  ]
+}
