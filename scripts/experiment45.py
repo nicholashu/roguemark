@@ -112,6 +112,7 @@ def play(p,game,client,advisor,mode,save):
                     if action not in before['legalActions']:
                         p['invalidActions']+=1;entry['validationError']='Action illegal in current observation'
                         p['feedback']={'kind':'validation','message':entry['validationError'],'executedTurns':entry['executedTurns'][:]};break
+                    action=next(v for v in before['legalActions'] if v==action)
                     r=game.step(action);after=game.observation
                     step={'call':entry['number'],'before':before,'action':action,'events':r['event']['events'],'after':after}
                     p['steps'].append(step);p['result']=after;entry['executedTurns'].append(after['turn'])
