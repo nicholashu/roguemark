@@ -127,3 +127,6 @@
 .journal-history-entry h3{margin:0 0 8px;color:#653d24;font:12px/20px var(--mono)}
 .journal-history-entry p{color:#362318;font:18px/1.5 "Pixelify Sans",system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:600px){.journal-dialog{padding:16px}.journal-dialog-heading{align-items:flex-start}.journal-dialog-heading h2{font-size:20px}}
+
+/* Recorded guidance in E4/E5 */
+.guidance{margin:24px 0}.guidance[hidden]{display:none}.guidance-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}.guidance-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}.guidance-card h3{font-size:14px;margin:0 0 8px}.fairy-orb{display:inline-grid;place-items:center;width:27px;height:27px;border:1px solid #8edaff66;border-radius:50%;background:#8edaff19;color:#bdeaff;font-size:17px;vertical-align:middle}.fairy-active .fairy-orb{background:#b5eaff;color:#15222a;box-shadow:0 0 16px #8edaff}.guidance-stamp{font-size:12px;color:var(--muted);margin:0 0 8px}.guidance-text{font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--secondary);margin:0}.guidance .watch-link{display:inline-block;margin-top:8px}@media(max-width:760px){.guidance-cards{grid-template-columns:1fr;gap:8px}.guidance-card{padding:12px}}
