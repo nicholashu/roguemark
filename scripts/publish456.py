@@ -9,17 +9,40 @@ import experiment6 as cooperative
 from experiment456_common import *
 
 def read(path):return json.loads(path.read_text())
+def audit_record(record,user,model,provider,effort):
+    expected={'inputHash':digest(user),'model':model,'provider':provider,'reasoningEffort':effort}
+    if record.get('error')!='INTERRUPTED':return record
+    assert not record.get('piModel') and not record.get('pending'),'Interrupted call claims a response'
+    assert not any(record.get(k) for k in ('executedTurns','writtenLog','advice','lessons','action','message','consultRequested','proposedActions')),'Interrupted call claims accepted output'
+    assert all(record.get(k,v)==v for k,v in expected.items()),'Interrupted request metadata mismatch'
+    # Legacy checkpoints saved the input before dispatch but not its transport metadata.
+    # Derive expectations for verification only; never invent response identity or duration.
+    return {**record,**expected}
 def verify_audit(path,records):
     receipts=[json.loads(l) for l in path.read_text().splitlines()] if path.exists() else []
     valid=[c for c in records if c.get('piModel')]
     assert valid,'No verified model response'
+    matched=set()
     for r in receipts:
-        matches=[c for c in records if c.get('inputHash')==r['inputHash'] and c.get('model')==r['model'] and c.get('reasoningEffort')==r['reasoningEffort'] and c.get('startedAt') and 0<=(datetime.datetime.fromisoformat(r['startedAt'])-datetime.datetime.fromisoformat(c['startedAt'])).total_seconds()<=c.get('seconds',-1)]
+        matches=[]
+        for idx,c in enumerate(records):
+            if not all(c.get(k)==r.get(k) for k in ('inputHash','model','reasoningEffort')) or not c.get('startedAt'):continue
+            start=datetime.datetime.fromisoformat(c['startedAt']);sent=datetime.datetime.fromisoformat(r['startedAt'])
+            if c.get('error')=='INTERRUPTED':
+                bounds=[v for v in (c.get('interruptedAt'),records[idx+1].get('startedAt') if idx+1<len(records) else None) if v]
+                assert bounds,'Interrupted call has no recorded closure bound'
+                end=min(datetime.datetime.fromisoformat(v) for v in bounds)
+                within=start<=sent<end
+            else:within=0<=(sent-start).total_seconds()<=c.get('seconds',-1)
+            if within:matches.append(idx)
         assert len(matches)==1,'Unmatched or ambiguous outbound request'
+        assert matches[0] not in matched,'Multiple outbound requests for one charged call'
+        matched.add(matches[0])
         assert r['maxTokens']==e.MAX_TOKENS
-    for c in valid:
+    for idx,c in enumerate(records):
+        if not c.get('piModel'):continue
         assert c['model']==c['piModel']
-        assert any(r['inputHash']==c['inputHash'] and r['model']==c['model'] and 0<=(datetime.datetime.fromisoformat(r['startedAt'])-datetime.datetime.fromisoformat(c['startedAt'])).total_seconds()<=c['seconds'] for r in receipts),'Missing actual outbound audit'
+        assert idx in matched,'Missing actual outbound audit'
     return receipts
 
 def verify_independent(data,tag):
@@ -34,7 +57,7 @@ def verify_independent(data,tag):
         try:
             game.restore(p['initialObservation'],p['steps']);assert game.observation==p['result']
         finally:game.close()
-        observation=p['initialObservation'];steps=[];note='';batch=None;journals=[];advice=[];used=set()
+        observation=p['initialObservation'];steps=[];note='';batch=None;journals=[];advice=[];used=set();audit_records=[]
         for idx,c in enumerate(p['calls'],1):
             assert c['number']==idx and c['observation']==observation
             assert c['explorerLog']==note and c['history']==two.compact_history(steps)
@@ -45,6 +68,7 @@ def verify_independent(data,tag):
                 assert c['navi']=={'available':observation['floor'] not in used,'usesRemaining':3-len(used),'advice':advice}
             else:assert c['retrospective']==p['retrospective']
             original={k:v for k,v in c.items() if k in {'phase','observation','recent','history','explorerLog','navi','retrospective','previousResponseError','batch','previousJournalError'}}
+            audit_records.append(audit_record(c,original,p['requestedModel'],p['executionProvider'],'low'))
             if c.get('piModel'):
                 assert c['inputHash']==digest(original) and c['piModel']==p['requestedModel'] and c['provider']==p['executionProvider'] and c['reasoningEffort']=='low'
             actual=[s for s in p['steps'] if s['call']==idx]
@@ -73,7 +97,7 @@ def verify_independent(data,tag):
                     batch={'actionCall':idx,'executedTurns':c['executedTurns'],'actions':[{'turn':s['after']['turn'],'action':s['action'],'events':s['events']} for s in actual],'stoppedEarly':len(actual)<len(c['proposedActions'])}
         assert observation==p['result'] and steps==p['steps'] and journals==p['journals'] and note==p['explorerLog']
         assert len(used)==len(p['consultations'])<=3
-        evidence[p['id']]={'requests':verify_audit(e.ROOT/f'results/{tag}-{p["id"]}.audit.checkpoint.json',p['calls'])}
+        evidence[p['id']]={'requests':verify_audit(e.ROOT/f'results/{tag}-{p["id"]}.audit.checkpoint.json',audit_records)}
         extra=p['consultations'][:]
         if data['experiment']==5 and data['arm']=='treatment':
             r=p['retrospectiveRecord'];assert r['input']=={'phase':'retrospective','facts':independent.previous_facts(p['id'])}
@@ -81,6 +105,8 @@ def verify_independent(data,tag):
             extra.append(r)
         if extra:
             audit=e.ROOT/f'results/{tag}-{p["id"]}-sol.audit.checkpoint.json'
+            model=data['settings']['fairy' if data['experiment']==4 else 'retrospective']['model']
+            extra=[audit_record(c,c['input'],model,'omni','max') for c in extra]
             if any(c.get('piModel') for c in extra):evidence[p['id']]['advisorRequests']=verify_audit(audit,extra)
     return evidence
 
@@ -104,7 +130,8 @@ def verify_party(data,tag):
     for p in data['players']:
         assert p['calls']==calls[p['id']] and any(c.get('action') for c in p['calls'])
         assert all(c.get('piModel') in (None,p['requestedModel']) and (not c.get('piModel') or c['provider']==p['executionProvider']) for c in p['calls'])
-        evidence[p['id']]={'requests':verify_audit(e.ROOT/f'results/{tag}-{p["id"]}.audit.checkpoint.json',p['calls'])}
+        records=[audit_record(c,c['input'],p['requestedModel'],p['executionProvider'],'low') for c in p['calls']]
+        evidence[p['id']]={'requests':verify_audit(e.ROOT/f'results/{tag}-{p["id"]}.audit.checkpoint.json',records)}
     return evidence
 
 def main():

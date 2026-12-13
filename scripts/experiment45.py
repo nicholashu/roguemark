@@ -46,9 +46,9 @@ def close_pending(p):
     # Interrupted requests are charged once; no silent resubmission of a consumed fairy.
     for c in p['calls']:
         if c.pop('pending',False):
-            c['error']='INTERRUPTED';p['errors'].append({'call':c['number'],'error':'INTERRUPTED'})
+            c['error']='INTERRUPTED';c['interruptedAt']=e.utc();p['errors'].append({'call':c['number'],'error':'INTERRUPTED'})
     for a in p['consultations']:
-        if a.pop('pending',False):a['error']='INTERRUPTED'
+        if a.pop('pending',False):a['error']='INTERRUPTED';a['interruptedAt']=e.utc()
 def streak(p,phase,field):
     n=0
     for c in reversed(p['calls']):
@@ -71,7 +71,7 @@ def play(p,game,client,advisor,mode,save):
         if phase=='journal':
             user['batch']=p['pendingJournal']
             if p['journalFeedback']:user['previousJournalError']=p['journalFeedback']
-        entry={**copy.deepcopy(user),'number':len(p['calls'])+1,'startedAt':e.utc(),'executedTurns':[],'pending':True}
+        entry={**copy.deepcopy(user),**client.request_record(user),'number':len(p['calls'])+1,'executedTurns':[],'pending':True}
         with e.LOCK:p['calls'].append(entry);save()
         answer,receipt=client.call(user)
         with e.LOCK:
@@ -104,6 +104,7 @@ def play(p,game,client,advisor,mode,save):
                 p['consultations'].append(consultation)
                 advisor_input={**input_state(p,'advisor'),'priorAdvice':fairy_state(p)['advice']}
                 consultation['input']=advisor_input
+                consultation.update(advisor.request_record(advisor_input))
                 save()
             else:
                 entry['proposedActions']=actions;actual=[]
@@ -177,7 +178,7 @@ def main():
                     if p.get('retrospectiveRecord'):raise RuntimeError('Previous retrospective failed or was interrupted; no silent replacement')
                     facts=previous_facts(p['id'])
                     user={'phase':'retrospective','facts':facts}
-                    rec={'input':user,'pending':True};p['retrospectiveRecord']=rec;save()
+                    rec={'input':user,**advisor.request_record(user),'pending':True};p['retrospectiveRecord']=rec;save()
                     text,receipt=advisor.call(user);rec.update(receipt);rec.pop('pending',None)
                     try:
                         if text is None:raise ValueError('Retrospective unavailable')

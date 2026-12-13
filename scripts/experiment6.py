@@ -57,7 +57,7 @@ def main():
         # Preserve a pending real call, charge it once, and forfeit the corresponding turn.
         pending=meta.pop('pending',None)
         if pending:
-            pending['error']='INTERRUPTED'
+            pending['error']='INTERRUPTED';pending['interruptedAt']=e.utc()
             out=game.step({'id':pending['id'],'action':None,'message':''})
             pending.update(frame=out['frame'],events=out['frame']['events'],action=None,message='')
             meta['turns'].append(pending);players[pending['id']]['calls'].append({k:v for k,v in pending.items() if k!='frame'});save()
@@ -67,7 +67,7 @@ def main():
                 obs=game.state['observation'];ident=obs['id'];p=players[ident]
                 if len(p['calls'])>=420:raise ValueError('Player call cap exceeded before game ended')
                 user={'phase':'party','observation':obs,'ownHistory':compact(p['calls'])}
-                entry={'id':ident,'number':len(p['calls'])+1,'input':user}
+                entry={'id':ident,'number':len(p['calls'])+1,'input':user,**clients[ident].request_record(user)}
                 meta['pending']=entry;save()
                 text,receipt=clients[ident].call(user);entry.update(receipt)
                 action=None;message=''

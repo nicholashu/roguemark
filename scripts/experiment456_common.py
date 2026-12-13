@@ -11,7 +11,13 @@ def canonical(x):
     return json.dumps(x,ensure_ascii=False,separators=(',',':'))
 def load_config():
     omni=json.loads((pathlib.Path.home()/'.pi/agent/models.json').read_text())['providers']['omni']
-    key=os.environ.get('DEEPSEEK_API_KEY') or pathlib.Path('/tmp/dungeon-deepseek-direct.key').read_text().strip()
+    key=os.environ.get('DEEPSEEK_API_KEY')
+    if not key:
+        keyfile=pathlib.Path('/tmp/dungeon-deepseek-direct.key')
+        if keyfile.exists():key=keyfile.read_text().strip()
+        else:
+            auth=json.loads((pathlib.Path.home()/'.pi/agent/auth.json').read_text()).get('deepseek',{})
+            if auth.get('type')=='api_key':key=auth.get('key') or auth.get('apiKey')
     if not key or not omni.get('apiKey'):raise RuntimeError('Missing configured provider credentials')
     def catalog(url,key):
         req=urllib.request.Request(url,headers={'Authorization':'Bearer '+key})
@@ -42,10 +48,12 @@ class Client:
         self.audit=audit
         self.secrets=[cfg['apiKey']]
         self.env={**os.environ,'NODE_OPTIONS':(os.environ.get('NODE_OPTIONS','')+' --import='+str(base.ROOT/'scripts/audit-experiments456.mjs')).strip(),'ROGUE_ENDPOINT':cfg['baseUrl'].rstrip('/')+'/chat/completions','ROGUE_MODEL':model,'ROGUE_EFFORT':effort,'ROGUE_AUDIT':str(audit)}
+    def request_record(self,user):
+        return {'startedAt':base.utc(),'inputHash':digest(user),'model':self.model,'provider':self.provider,'reasoningEffort':self.effort}
     def call(self,user):
         command=['pi','--agent-dir',str(self.agent),*base.FLAGS,'--provider',self.provider,'--model',self.model,'--thinking',self.effort,'--system-prompt',self.prompt,'--mode','json','--print',canonical(user)]
         start=time.monotonic()
-        record={'startedAt':base.utc(),'inputHash':digest(user),'model':self.model,'provider':self.provider,'reasoningEffort':self.effort}
+        record=self.request_record(user)
         try:
             # The audit wrapper validates the actual outgoing request, and hashes its user input.
             env={**self.env,'ROGUE_INPUT_HASH':record['inputHash']}
