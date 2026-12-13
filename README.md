@@ -42,3 +42,14 @@ DeepSeek uses its official Responses API for JSON Schema output; Luna and Haiku 
 - Resume: `python3 scripts/experiment6.py --variant 6b --resume`
 - Verify/publish: `python3 scripts/publish456.py 6b`
 - Replay after publication: `party.html?experiment=6b`
+
+## Experiment 6c: protocol damage
+
+E6c starts a fresh schema-guided shared-dungeon trial. Invalid JSON, schema violations and illegal actions forfeit the action and cost the responding player 2 HP. Death at zero HP is permanent; dead players receive no more model calls, while survivors continue. Escaping after a teammate dies is partial success. Provider/network failures retain the existing call/turn accounting and infrastructure stops without protocol HP damage. The five-invalid-response abort is disabled for 6c.
+
+Precise validation feedback appears on the next own turn. Invalid model replies are retained privately outside the repository. Earlier experiments remain separate.
+
+- Run: `python3 scripts/experiment6.py --variant 6c`
+- Resume: `python3 scripts/experiment6.py --variant 6c --resume`
+- Verify/publish: `python3 scripts/publish456.py 6c`
+- Replay after publication: `party.html?experiment=6c`

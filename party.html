@@ -11,7 +11,7 @@
 const $=id=>document.getElementById(id),canvas=$('map'),ctx=canvas.getContext('2d');
 const ids=['luna','deepseek','haiku'],names={luna:'GPT-6 Luna',deepseek:'DeepSeek Flash',haiku:'Haiku 5.5'},colors={luna:'#ed976c',deepseek:'#74cfb5',haiku:'#b8a1ec'};
 const selection=new URLSearchParams(location.search).get('experiment')??'6';
-if(!['6','6b'].includes(selection))throw Error('Unavailable experiment');
+if(!['6','6b','6c'].includes(selection))throw Error('Unavailable experiment');
 document.querySelector('.eyebrow').textContent='EXPERIMENT '+selection.toUpperCase()+' / SHARED WORLD';
 $('replay-json').href='results/experiment-'+selection+'.json';$('method-link').href='results/experiment-'+selection+'.md';
 let data,frames=[],index=0,timer=null,ascii=false;
