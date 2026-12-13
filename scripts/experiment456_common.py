@@ -11,14 +11,18 @@ def canonical(x):
     return json.dumps(x,ensure_ascii=False,separators=(',',':'))
 def load_config():
     omni=json.loads((pathlib.Path.home()/'.pi/agent/models.json').read_text())['providers']['omni']
-    if not omni.get('apiKey'):raise RuntimeError('Missing configured provider credentials')
+    key=os.environ.get('DEEPSEEK_API_KEY') or pathlib.Path('/tmp/dungeon-deepseek-direct.key').read_text().strip()
+    if not key or not omni.get('apiKey'):raise RuntimeError('Missing configured provider credentials')
     def catalog(url,key):
         req=urllib.request.Request(url,headers={'Authorization':'Bearer '+key})
         with urllib.request.urlopen(req,timeout=20) as r:return {m['id'] for m in json.load(r)['data']}
     ids=catalog(omni['baseUrl'].rstrip('/')+'/v1/models',omni['apiKey'])
-    required={'codex/gpt-6-luna','claude/claude-haiku-5-5','ollama-cloud/deepseek-v4.1-flash'}
+    required={'codex/gpt-6-luna','claude/claude-haiku-5-5'}
     if not required<=ids:raise RuntimeError('Requested OmniRoute player models unavailable')
-    selections=[('luna','GPT 6 Luna','codex/gpt-6-luna',omni),('deepseek','DeepSeek V4.1 Flash','ollama-cloud/deepseek-v4.1-flash',omni),('haiku','Haiku 5.5','claude/claude-haiku-5-5',omni)]
+    if 'deepseek-flash' not in catalog('https://api.deepseek.com/models',key):raise RuntimeError('Direct DeepSeek Flash unavailable')
+    m=next(m for m in omni['models'] if m['id']=='deepseek/deepseek-flash-low')
+    direct={'provider':'deepseek-direct','baseUrl':'https://api.deepseek.com','apiKey':key,'models':[{**m,'id':'deepseek-flash','compat':{**m.get('compat',{}),'supportsDeveloperRole':False}}]}
+    selections=[('luna','GPT 6 Luna','codex/gpt-6-luna',omni),('deepseek','DeepSeek V4.1 Flash','deepseek-flash',direct),('haiku','Haiku 5.5','claude/claude-haiku-5-5',omni)]
     return selections,omni,ids
 def sol_model(cfg,ids):
     # Use exact configured model; do not silently substitute a different family.
