@@ -51,7 +51,10 @@
   --ink:#362318;
   position:relative;
   min-width:0;
-  min-height:132px;
+  height:360px;
+  display:grid;
+  grid-template-rows:64px 20px minmax(0,1fr);
+  gap:8px;
   padding:16px 16px 20px;
   background:linear-gradient(90deg,#e0b981,#f0d8a7 12px,#f0d8a7 calc(100% - 12px),#e0b981);
   border:1px solid #9f7846;
@@ -69,15 +72,16 @@
 .explorer-log-card::before{top:-1px}
 .explorer-log-card::after{bottom:-1px}
 .explorer-log-card h2{
-  margin:0 0 8px;
+  display:flex;
+  align-items:center;
+  margin:0;
   padding:0 0 8px;
   border-bottom:1px solid #b98e58;
   font:600 21px/1.25 "Pixelify Sans",system-ui,sans-serif;
   overflow-wrap:anywhere;
 }
-.explorer-log-turn{margin-bottom:8px;color:#653d24;font:12px/20px var(--mono)}
-.explorer-log-text{color:var(--ink);font:18px/1.5 "Pixelify Sans",system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
-.explorer-log-text.is-writing::after{content:"";display:inline-block;width:2px;height:.9em;margin-left:2px;background:#77512f}
+.explorer-log-turn{margin:0;color:#653d24;font:12px/20px var(--mono)}
+.explorer-log-text{min-height:0;overflow-y:auto;scrollbar-gutter:stable;overscroll-behavior:contain;color:var(--ink);font:18px/1.5 "Pixelify Sans",system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:760px){.explorer-log-cards{grid-template-columns:1fr}}
 
 .brand{min-width:0}

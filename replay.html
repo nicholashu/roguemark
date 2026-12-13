@@ -6,7 +6,7 @@
   <title>RogueMark · Recorded replay</title>
   <meta name="description" content="Watch three real models play independent copies of the same seeded dungeon.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="replay.css?v=explorer-scrolls-pixel">
+  <link rel="stylesheet" href="replay.css?v=stable-journals-pixel">
 </head>
 <body>
   <main>
@@ -75,7 +75,7 @@
       <p class="legend-note">Tiles and items stay in memory · Monsters appear only while visible</p>
       <details class="explorer-logs" id="explorer-logs" open hidden>
         <summary>Explorer logs</summary>
-        <p class="explorer-logs-note">Models write after batches of actions. Their entries describe what they saw and what they plan to do, and can contain mistakes.</p>
+        <p class="explorer-logs-note">Models write after batches of actions. Their entries describe what they saw and what they plan to do, and can contain mistakes. Long entries scroll within each parchment.</p>
         <div class="explorer-log-cards" id="explorer-log-cards"></div>
       </details>
       <section class="outcomes">
@@ -118,7 +118,6 @@
 
     const $ = id => document.getElementById(id);
     const arena = new ReplayArena($('arena'));
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const statuses = new Map(Object.entries({
       TURN_CAP: 'Turn cap',
       CALL_CAP: 'Call cap',
@@ -249,9 +248,10 @@
     function populateExplorerLogs() {
       logCards = data.players.map(player => {
         const card = element('article', 'explorer-log-card');
-        const timestamp = element('p', 'explorer-log-turn');
+        const timestamp = element('p', 'explorer-log-turn', 'No entry yet.');
         const text = element('p', 'explorer-log-text', 'No log entry yet.');
-        timestamp.hidden = true;
+        text.tabIndex = 0;
+        text.setAttribute('aria-label', player.name + ' explorer log');
         card.append(element('h2', '', player.name), timestamp, text);
         $('explorer-log-cards').append(card);
         return {entries: player.journals ?? [], timestamp, text};
@@ -260,46 +260,14 @@
       $('log-timing-note').hidden = false;
     }
 
-    function finishExplorerLog(card) {
-      if (card.frame === undefined) return;
-      cancelAnimationFrame(card.frame);
-      card.frame = undefined;
-      card.text.classList.remove('is-writing');
-      card.text.textContent = card.fullText;
-    }
-
-    function writeExplorerLog(card, characters) {
-      const duration = Math.min(1800, Number($('speed').value) * 4, Math.max(160, characters.length * 18));
-      const start = performance.now();
-      const write = now => {
-        const count = Math.max(1, Math.floor((now - start) / duration * characters.length));
-        if (count >= characters.length || reducedMotion.matches) {
-          finishExplorerLog(card);
-          return;
-        }
-        card.text.textContent = characters.slice(0, count).join('');
-        card.frame = requestAnimationFrame(write);
-      };
-      card.text.textContent = characters[0];
-      card.text.classList.add('is-writing');
-      card.frame = requestAnimationFrame(write);
-    }
-
     function renderExplorerLogs() {
       for (const card of logCards) {
         const entry = card.entries.findLast(entry => entry.turn <= turn);
         if (entry === card.entry) continue;
-        finishExplorerLog(card);
         card.entry = entry;
-        card.timestamp.hidden = !entry;
-        card.timestamp.textContent = entry ? 'Recorded at turn ' + entry.turn : '';
-        const characters = Array.from(entry?.explorerLog ?? 'No log entry yet.').slice(0, 1200);
-        card.fullText = characters.join('');
-        if (entry && timer !== null && !reducedMotion.matches && characters.length > 1) {
-          writeExplorerLog(card, characters);
-        } else {
-          card.text.textContent = card.fullText;
-        }
+        card.timestamp.textContent = entry ? 'Recorded at turn ' + entry.turn : 'No entry yet.';
+        card.text.textContent = entry ? Array.from(entry.explorerLog).slice(0, 1200).join('') : 'No log entry yet.';
+        card.text.scrollTop = 0;
       }
     }
 
@@ -318,7 +286,6 @@
     function stop() {
       if (timer !== null) clearInterval(timer);
       timer = null;
-      logCards.forEach(finishExplorerLog);
       $('play').textContent = 'Play replay';
     }
 
