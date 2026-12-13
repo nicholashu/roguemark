@@ -13,12 +13,12 @@
     <header>
       <div class="topbar">
         <a class="brand" href="index.html" aria-label="RogueMark home"><img src="logo.svg" alt="ROGUEM@RK" width="188" height="33"></a>
-        <nav class="index-nav" aria-label="Resources"><a href="baseline.html">Scripted baseline</a></nav>
+        
       </div>
       <div class="heading-row">
         <div>
           <h1>Experiments</h1>
-          <p class="intro">Three models explore independent copies of a seeded dungeon. Compare what each model could see and how far it got, then watch the recorded actions turn by turn.</p>
+          <p class="intro">Three models explore a seeded dungeon. Compare memory, guidance and collaboration, then watch the recorded actions turn by turn.</p>
         </div>
       </div>
     </header>
@@ -131,7 +131,7 @@
 
       const actions = element('div', undefined, 'experiment-actions');
       if (status === 'complete' && replayFile === path + '.json') {
-        actions.append(link('Watch replay', 'replay.html?experiment=' + number, 'watch-link'));
+        actions.append(link('Watch replay', number === 6 ? 'party.html' : 'replay.html?experiment=' + number, 'watch-link'));
       }
       if (methodFile === path + '.md') actions.append(link('Method', methodFile));
       if (actions.childElementCount) card.append(actions);
@@ -145,7 +145,7 @@
         const manifest = await response.json();
         if (!Array.isArray(manifest?.experiments)) throw new Error('Invalid experiment list');
         const experiments = manifest.experiments
-          .filter(experiment => experiment && [1, 2, 3].includes(experiment.number))
+          .filter(experiment => experiment && [1, 2, 3, 4, 5, 6].includes(experiment.number))
           .sort((a, b) => b.number - a.number);
         list.replaceChildren(...experiments.map(experimentCard));
         message.hidden = experiments.length > 0;
