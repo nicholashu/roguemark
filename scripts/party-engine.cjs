@@ -45,12 +45,13 @@ function createParty(seed='4172'){
   return {id:p.id,round,floor,actions:p.actions,x:p.x,y:p.y,hp:p.hp,maxHp:p.maxHp,potions:p.potions,teamRelics:relics,floorRelic:hasRelic,map:map.map(r=>r.join('')),visibleMonsters:[...p.knownEnemies.values()].filter(e=>p.vis.has(key(e.x,e.y))),rememberedItems:[...p.knownItems.values()].map(i=>({...i,visible:p.vis.has(key(i.x,i.y))})),stairs:p.knownStairs===null?null:xy(p.knownStairs),visibleTeammates:teammates,party:party.map(publicStatus),legalActions:legal(p),messages:messages.slice(-12)};
  }
  function frame(events=[],actor=null,action=null){
-  for(const p of alive())observe(p);
+  const observing=party.filter(p=>p.floor===floor&&p.status!=='DEAD');
+  for(const p of observing)observe(p);
   // Spectator view is the union of the party's actual knowledge; never the hidden world.
   const map=Array.from({length:H},()=>Array(W).fill('?'));
   const known=party.filter(p=>p.floor===floor&&p.seen);
   for(const p of known){const m=knownMap(p);for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(m[y][x]!=='?'&&map[y][x]==='?')map[y][x]=m[y][x]}
-  for(const p of alive()){const m=knownMap(p);for(const k of p.vis){const [x,y]=xy(k);map[y][x]=m[y][x]}}
+  for(const p of observing){const m=knownMap(p);for(const k of p.vis){const [x,y]=xy(k);map[y][x]=m[y][x]}}
   return {tick,round,floor,relics,floorRelic:hasRelic,map:map.map(r=>r.join('')),party:party.map(p=>({...publicStatus(p),x:p.floor===floor?p.x:null,y:p.floor===floor?p.y:null})),messages:messages.slice(-12),events,actor,action,ended,stopReason};
  }
  function finish(reason){ended=true;stopReason=reason;for(const p of alive())p.status=reason==='ESCAPED'||reason==='PARTIAL_ESCAPE'?'ESCAPED':'TIMEOUT'}
