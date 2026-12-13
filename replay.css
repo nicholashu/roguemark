@@ -35,6 +35,51 @@
 
 .timing-heading{margin-top:32px}.timing-note{font-size:12px;color:var(--muted);margin:0 0 16px}.performance th:nth-child(2),.performance td:nth-child(2){text-align:right}.performance td:nth-child(5){color:var(--secondary)}.performance td:last-child{color:var(--accent)}
 
+/* Pixelify Sans by Stefie Justprince, licensed under OFL 1.1. See assets/fonts/pixelify-sans-OFL.txt. */
+@font-face{
+  font-family:"Pixelify Sans";
+  src:url("assets/fonts/pixelify-sans-variable.ttf") format("truetype");
+  font-style:normal;
+  font-weight:400 700;
+  font-display:swap;
+}
+.explorer-logs{margin-top:24px;padding:12px 16px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.explorer-logs>summary{color:var(--accent);font-size:15px;font-weight:600;line-height:24px}
+.explorer-logs-note{margin:8px 0 16px;max-width:72ch;color:var(--secondary);font-size:13px}
+.explorer-log-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.explorer-log-card{
+  --ink:#362318;
+  position:relative;
+  min-width:0;
+  min-height:132px;
+  padding:16px 16px 20px;
+  background:linear-gradient(90deg,#e0b981,#f0d8a7 12px,#f0d8a7 calc(100% - 12px),#e0b981);
+  border:1px solid #9f7846;
+  border-radius:4px;
+  color:var(--ink);
+}
+.explorer-log-card::before,.explorer-log-card::after{
+  content:"";
+  position:absolute;
+  inset-inline:-1px;
+  height:5px;
+  background:linear-gradient(#a27441,#d2a76e 55%,#b2834d);
+  border-radius:3px 3px 2px 2px;
+}
+.explorer-log-card::before{top:-1px}
+.explorer-log-card::after{bottom:-1px}
+.explorer-log-card h2{
+  margin:0 0 8px;
+  padding:0 0 8px;
+  border-bottom:1px solid #b98e58;
+  font:600 21px/1.25 "Pixelify Sans",system-ui,sans-serif;
+  overflow-wrap:anywhere;
+}
+.explorer-log-turn{margin-bottom:8px;color:#653d24;font:12px/20px var(--mono)}
+.explorer-log-text{color:var(--ink);font:18px/1.5 "Pixelify Sans",system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.explorer-log-text.is-writing::after{content:"";display:inline-block;width:2px;height:.9em;margin-left:2px;background:#77512f}
+@media(max-width:760px){.explorer-log-cards{grid-template-columns:1fr}}
+
 .brand{min-width:0}
 .brand img{display:block;max-width:100%;height:auto}
 .index-nav{font-size:13px;white-space:nowrap}

@@ -6,7 +6,7 @@
   <title>RogueMark · Recorded replay</title>
   <meta name="description" content="Watch three real models play independent copies of the same seeded dungeon.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="replay.css?v=experiments-2">
+  <link rel="stylesheet" href="replay.css?v=explorer-scrolls-pixel">
 </head>
 <body>
   <main>
@@ -73,6 +73,11 @@
         <span><code>?</code> Unknown</span><span><code>#</code> Wall</span>
       </div>
       <p class="legend-note">Tiles and items stay in memory · Monsters appear only while visible</p>
+      <details class="explorer-logs" id="explorer-logs" open hidden>
+        <summary>Explorer logs</summary>
+        <p class="explorer-logs-note">Models write after batches of actions. Their entries describe what they saw and what they plan to do, and can contain mistakes.</p>
+        <div class="explorer-log-cards" id="explorer-log-cards"></div>
+      </details>
       <section class="outcomes">
         <div class="section-heading"><h2>Recorded outcomes</h2><span>Final state of each run</span></div>
         <div class="summary">
@@ -84,7 +89,7 @@
           </table>
         </div>
         <div class="section-heading timing-heading"><h2>Execution averages</h2><span>End-to-end Pi calls</span></div>
-        <p class="timing-note">Time includes Pi startup and the recorded provider path. Output includes reported reasoning.</p>
+        <p class="timing-note">Time includes Pi startup and the recorded provider path. Output includes reported reasoning.<span id="log-timing-note" hidden> Experiment 3 includes both action and log calls.</span></p>
         <div class="summary performance">
           <table>
             <thead>
@@ -109,13 +114,16 @@
     let timer = null;
     let view = 'pixel';
     let rendered = [];
+    let logCards = [];
 
     const $ = id => document.getElementById(id);
     const arena = new ReplayArena($('arena'));
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const statuses = new Map(Object.entries({
       TURN_CAP: 'Turn cap',
       CALL_CAP: 'Call cap',
       INVALID_RESPONSES: 'Invalid responses',
+      INVALID_JOURNALS: 'Invalid explorer logs',
       PROVIDER_ERROR: 'Provider error',
       IDENTITY_ERROR: 'Identity check',
       OUTPUT_BUDGET: 'Output limit',
@@ -238,6 +246,63 @@
       renderStandings(snapshots);
     }
 
+    function populateExplorerLogs() {
+      logCards = data.players.map(player => {
+        const card = element('article', 'explorer-log-card');
+        const timestamp = element('p', 'explorer-log-turn');
+        const text = element('p', 'explorer-log-text', 'No log entry yet.');
+        timestamp.hidden = true;
+        card.append(element('h2', '', player.name), timestamp, text);
+        $('explorer-log-cards').append(card);
+        return {entries: player.journals ?? [], timestamp, text};
+      });
+      $('explorer-logs').hidden = false;
+      $('log-timing-note').hidden = false;
+    }
+
+    function finishExplorerLog(card) {
+      if (card.frame === undefined) return;
+      cancelAnimationFrame(card.frame);
+      card.frame = undefined;
+      card.text.classList.remove('is-writing');
+      card.text.textContent = card.fullText;
+    }
+
+    function writeExplorerLog(card, characters) {
+      const duration = Math.min(1800, Number($('speed').value) * 4, Math.max(160, characters.length * 18));
+      const start = performance.now();
+      const write = now => {
+        const count = Math.max(1, Math.floor((now - start) / duration * characters.length));
+        if (count >= characters.length || reducedMotion.matches) {
+          finishExplorerLog(card);
+          return;
+        }
+        card.text.textContent = characters.slice(0, count).join('');
+        card.frame = requestAnimationFrame(write);
+      };
+      card.text.textContent = characters[0];
+      card.text.classList.add('is-writing');
+      card.frame = requestAnimationFrame(write);
+    }
+
+    function renderExplorerLogs() {
+      for (const card of logCards) {
+        const entry = card.entries.findLast(entry => entry.turn <= turn);
+        if (entry === card.entry) continue;
+        finishExplorerLog(card);
+        card.entry = entry;
+        card.timestamp.hidden = !entry;
+        card.timestamp.textContent = entry ? 'Recorded at turn ' + entry.turn : '';
+        const characters = Array.from(entry?.explorerLog ?? 'No log entry yet.').slice(0, 1200);
+        card.fullText = characters.join('');
+        if (entry && timer !== null && !reducedMotion.matches && characters.length > 1) {
+          writeExplorerLog(card, characters);
+        } else {
+          card.text.textContent = card.fullText;
+        }
+      }
+    }
+
     function draw() {
       if (!data) return;
       rendered = arena.render(data, turn, innerWidth <= 1100);
@@ -247,11 +312,13 @@
       $('turn').value = turn;
       $('position').textContent = String(turn).padStart(3, '0') + ' / ' + String(lastTurn).padStart(3, '0');
       if (view === 'ascii') renderAscii();
+      renderExplorerLogs();
     }
 
     function stop() {
       if (timer !== null) clearInterval(timer);
       timer = null;
+      logCards.forEach(finishExplorerLog);
       $('play').textContent = 'Play replay';
     }
 
@@ -311,7 +378,7 @@
 
     async function loadReplay() {
       const selection = new URLSearchParams(location.search).get('experiment') ?? '1';
-      if (selection !== '1' && selection !== '2') {
+      if (!['1', '2', '3'].includes(selection)) {
         $('notice').hidden = true;
         $('error').textContent = 'That experiment is unavailable.';
         $('error').hidden = false;
@@ -343,6 +410,7 @@
         $('prompt').textContent = data.prompt + '\n\nContext: ' + data.contextPolicy;
         $('revision').textContent = 'Original game engine: ' + data.sourceRevision + ' · Recorded ' + data.recordedAt;
         populateTables();
+        if (data.experiment === 3) populateExplorerLogs();
         setView(view);
 
         $('intro').hidden = false;
