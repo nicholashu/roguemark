@@ -8,7 +8,8 @@ const makeFloor=vm.runInContext('makeFloor',context),observe=vm.runInContext('ob
 const W=23,H=19,DIR=[[0,-1],[1,0],[0,1],[-1,0]],IDS=['luna','deepseek','haiku'],CAP=420;
 const key=(x,y)=>y*W+x,xy=k=>[k%W,Math.floor(k/W)],dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 const itemChar={potion:'+',relic:'R',trap:'^'};
-function createParty(seed='4172'){
+function createParty(seed='4172',{invalidResponseDamage=0}={}){
+ if(![0,2].includes(invalidResponseDamage))throw Error('Unsupported invalid-response damage');
  let floor=1,round=1,relics=0,hasRelic=false,world,ended=false,stopReason=null,order=[],cursor=0,tick=0,messages=[];
  const party=IDS.map(id=>({id,x:0,y:0,hp:20,maxHp:20,potions:1,kills:0,actions:0,status:'RUNNING'}));
  const alive=()=>party.filter(p=>p.status==='RUNNING');
@@ -74,6 +75,9 @@ function createParty(seed='4172'){
  function step(request){
   const p=active();if(!p)throw Error('Game ended');if(request.id!==p.id)throw Error('Out of order actor');
   const before=view(p),action=request.action??null,message=request.message??'';
+  const failure=request.failure??null;
+  if(failure!==null&&(!['invalid_response','provider_error','interrupted'].includes(failure)||action!==null||message))throw Error('Invalid response-failure marker');
+  if(failure==='invalid_response'&&!invalidResponseDamage)throw Error('Response penalties disabled');
   if(typeof message!=='string'||[...message].length>280)throw Error('Message too long');
   if(action!==null&&!before.legalActions.some(a=>JSON.stringify(a)===JSON.stringify(action)))throw Error('Illegal party action');
   if(action===null&&message)throw Error('Failed response cannot send message');
@@ -88,7 +92,13 @@ function createParty(seed='4172'){
     if(enemy){enemy.hp-=3;events.push(p.id+' attacked '+enemy.type);if(enemy.hp<=0){p.kills++;world.enemies=world.enemies.filter(e=>e!==enemy);events.push(p.id+' defeated '+enemy.type)}}
     else{p.x=x;p.y=y;const item=world.items.find(i=>i.x===x&&i.y===y);if(item){world.items=world.items.filter(i=>i!==item);if(item.type==='potion'){p.potions++;events.push(p.id+' found a potion')}else if(item.type==='relic'){hasRelic=true;relics++;events.push(p.id+' recovered a team relic')}else{p.hp=Math.max(0,p.hp-3);events.push(p.id+' triggered a trap');if(!p.hp){p.status='DEAD';events.push(p.id+' fell')}}}}
    }
-  }else events.push(p.id+' returned no valid action');
+  }else{
+   events.push(p.id+' returned no valid action');
+   if(failure==='invalid_response'){
+    p.hp=Math.max(0,p.hp-invalidResponseDamage);events.push(p.id+' lost '+invalidResponseDamage+' HP for invalid response');
+    if(!p.hp){p.status='DEAD';events.push(p.id+' fell')}
+   }
+  }
   cursor++;tick++;
   if(cursor>=order.length)monsterPhase(events);
   const snapshot=frame(events,p.id,action);
@@ -98,6 +108,6 @@ function createParty(seed='4172'){
 }
 module.exports={createParty};
 if(require.main===module){
- const game=createParty(process.env.ROGUEMARK_SEED||'4172');
+ const game=createParty(process.env.ROGUEMARK_SEED||'4172',{invalidResponseDamage:Number(process.env.ROGUEMARK_INVALID_RESPONSE_DAMAGE||0)});
  readline.createInterface({input:process.stdin}).on('line',line=>{try{const r=JSON.parse(line);const value=r.type==='initial'?game.initial():game.step(r);process.stdout.write(JSON.stringify(value)+'\n')}catch(e){process.stdout.write(JSON.stringify({error:e.message})+'\n')}});
 }

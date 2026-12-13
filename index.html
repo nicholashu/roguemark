@@ -131,7 +131,7 @@
 
       const actions = element('div', undefined, 'experiment-actions');
       if (status === 'complete' && replayFile === path + '.json') {
-        actions.append(link('Watch replay', number === 6 ? 'party.html' : 'replay.html?experiment=' + number, 'watch-link'));
+        actions.append(link('Watch replay', [6, '6b', '6c'].includes(number) ? 'party.html?experiment=' + number : 'replay.html?experiment=' + number, 'watch-link'));
       }
       if (methodFile === path + '.md') actions.append(link('Method', methodFile));
       if (actions.childElementCount) card.append(actions);
@@ -145,8 +145,8 @@
         const manifest = await response.json();
         if (!Array.isArray(manifest?.experiments)) throw new Error('Invalid experiment list');
         const experiments = manifest.experiments
-          .filter(experiment => experiment && [1, 2, 3, 4, 5, 6].includes(experiment.number))
-          .sort((a, b) => b.number - a.number);
+          .filter(experiment => experiment && [1, 2, 3, 4, 5, 6, '6b', '6c'].includes(experiment.number))
+          .sort((a, b) => String(b.number).localeCompare(String(a.number), undefined, {numeric: true}));
         list.replaceChildren(...experiments.map(experimentCard));
         message.hidden = experiments.length > 0;
         if (!experiments.length) message.textContent = 'No experiments have been published yet.';

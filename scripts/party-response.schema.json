@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "action": {"anyOf": []},
+    "message": {"type": "string", "maxLength": 280}
+  },
+  "required": ["action", "message"],
+  "additionalProperties": false
+}
