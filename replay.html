@@ -6,7 +6,7 @@
   <title>RogueMark · Recorded replay</title>
   <meta name="description" content="Watch three real models play independent copies of the same seeded dungeon.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="replay.css?v=stable-journals-pixel">
+  <link rel="stylesheet" href="replay.css?v=journal-history-pixel">
 </head>
 <body>
   <main>
@@ -104,6 +104,18 @@
       <p class="foot" id="revision"></p>
     </div>
   </main>
+  <dialog class="journal-dialog" id="journal-dialog" aria-labelledby="journal-title">
+    <div class="journal-dialog-heading">
+      <h2 id="journal-title">Explorer journal</h2>
+      <form method="dialog"><button>Close</button></form>
+    </div>
+    <div class="journal-dialog-tools">
+      <label for="journal-scope">Entries</label>
+      <select id="journal-scope"><option value="current">Up to replay turn</option><option value="all">Entire run</option></select>
+      <span id="journal-count"></span>
+    </div>
+    <div class="journal-history" id="journal-history" tabindex="0" aria-label="Journal entries"></div>
+  </dialog>
   <script src="replay-arena.js?v=experiment-1-3"></script>
   <script>
     'use strict';
@@ -115,6 +127,7 @@
     let view = 'pixel';
     let rendered = [];
     let logCards = [];
+    let journalPlayer;
 
     const $ = id => document.getElementById(id);
     const arena = new ReplayArena($('arena'));
@@ -252,13 +265,42 @@
         const text = element('p', 'explorer-log-text', 'No log entry yet.');
         text.tabIndex = 0;
         text.setAttribute('aria-label', player.name + ' explorer log');
-        card.append(element('h2', '', player.name), timestamp, text);
+        const historyButton = element('button', 'journal-history-button', 'Full journal');
+        historyButton.setAttribute('aria-label', 'Read ' + player.name + ' full journal');
+        historyButton.onclick = () => {
+          stop();
+          journalPlayer = player;
+          $('journal-title').textContent = player.name + ' · Explorer journal';
+          $('journal-scope').value = 'current';
+          renderJournalHistory();
+          $('journal-dialog').showModal();
+        };
+        card.append(element('h2', '', player.name), timestamp, text, historyButton);
         $('explorer-log-cards').append(card);
         return {entries: player.journals ?? [], timestamp, text};
       });
       $('explorer-logs').hidden = false;
       $('log-timing-note').hidden = false;
     }
+
+    function renderJournalHistory() {
+      const all = $('journal-scope').value === 'all';
+      const entries = (journalPlayer.journals ?? []).filter(entry => all || entry.turn <= turn);
+      const history = $('journal-history');
+      history.replaceChildren();
+      $('journal-count').textContent = entries.length + ' entries · ' + (all ? 'entire recorded run' : 'through turn ' + turn);
+      if (!entries.length) {
+        history.append(element('p', '', 'No entries by this turn. Choose Entire run to read all recorded entries.'));
+      }
+      for (const entry of entries) {
+        const article = element('article', 'journal-history-entry');
+        article.append(element('h3', '', 'Turn ' + entry.turn), element('p', '', entry.explorerLog));
+        history.append(article);
+      }
+      history.scrollTop = 0;
+    }
+
+    $('journal-scope').onchange = renderJournalHistory;
 
     function renderExplorerLogs() {
       for (const card of logCards) {
