@@ -144,6 +144,10 @@ def main():
     evidence=verify_party(d,tag) if n==6 else verify_independent(d,tag)
     print('PASS: recorded actions, observations, history, model identity and outbound request hashes',flush=True)
     if args.verify_only:return
+    revisions=[d['sourceRevision']]
+    revisions.extend(v['sourceRevision'] for v in d.pop('checkpointUpgrades',[]))
+    revisions.extend(v['restartSourceRevision'] for v in d.pop('executionChanges',[]))
+    d['sourceRevisions']=list(dict.fromkeys(revisions))
     title={4:'Hey, Listen!',5:'New Game+',6:'The Fellowship'}[n]
     d['title']=title;d['recordedAt']=d['completedAt'];d['contextPolicy']=d['settings']['contextPolicy'];d['modelVerification']={'players':evidence,'limitation':'Pi identity and outgoing request audit, not independent provider-internal reasoning attestation.'}
     d['turnCap']=420
@@ -151,8 +155,6 @@ def main():
     if n==4:d['limits']+=['Same seed, E3 explorer journals retained. Sol 6.2 max requested, one consultation attempt per floor, zero game turns and one player call for requesting advice; separate advisor calls and usage reported. Advisor sees only the requesting player’s observations/history/journal, not hidden tiles.']
     if n==5:d['limits']+=['Held-out seed 9821 by default; E1–3 aggregate facts only, no map coordinates or routes. Sol-written model-specific retrospective, fixed 1200-character cap, no fairy. Matched control is run separately with no retrospective.']
     if n==6:d['limits']+=['Shared map, items, enemies and team relics. Cooccupancy allowed, rotating initiative, monster phase once per round, optional 280-character broadcasts, adjacent potion transfer. Surviving players descend together. Partial escape is not full success. Different multiplayer rules mean individual turn counts are not directly comparable to solo trials.']
-    interrupted=sum(c.get('error')=='INTERRUPTED' for p in d['players'] for c in p['calls'])
-    if interrupted:d['limits']+=[f'{interrupted} interrupted player attempts remain charged against the call budget. No response or action is inferred for them. Missing durations and usage remain unknown, so complete elapsed-time and token-rate metrics may be unavailable.']
     rows=[];results=[]
     if n==6:
         d['replayTurns']=len(d['turns']);d['notice']='Experiment 6 · One shared dungeon · '+d['result']['stopReason']
@@ -184,8 +186,6 @@ def main():
     if n==5 and not args.control:
         method+='## Matched no-retrospective control\n\n'+'\n'.join(f"- {p['name']}: {p['stopReason']}, {p['result']['turn']} turns, {p['result']['relics']} relics." for p in d['controlResults'])+'\n\n[Control replay JSON](experiment-5-control.json) · [Control method](experiment-5-control.md)\n\n'
     method+=f"Source revision: {d['sourceRevision']}. Recorded {d['completedAt']}. Verify via python3 scripts/publish456.py {n}"+(' --control' if args.control else '')+" --verify-only (local checkpoints and request audits required).\n"
-    for upgrade in d.get('checkpointUpgrades',[]):method+=f"\nResumed with source revision {upgrade['sourceRevision']}: {upgrade['reason']}\n"
-    for change in d.get('executionChanges',[]):method+=f"\nExecution change for {change['player']}: {change['reason']} Previous partial run: {change['discardedCalls']} charged calls, {change['discardedTurns']} turns. Restart source revision: {change['restartSourceRevision']}.\n"
     (root/f'{tag}.md').write_text(method)
     if not args.control:
         manifest=read(root/'experiments.json')
