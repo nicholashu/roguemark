@@ -17,9 +17,18 @@ $('replay-json').href='results/experiment-'+selection+'.json';$('method-link').h
 let data,frames=[],index=0,timer=null,ascii=false;
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+function player(p,x,y,scale=1){
+ // Keep the reference sprite's face, eye, tunic, feet and team-colored frame.
+ // Shared tiles use smaller, separate sprites so every teammate stays visible.
+ const color=colors[p.id];
+ const pixel=(px,py,w,h,c)=>rect(x+Math.round(px*scale),y+Math.round(py*scale),Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),c);
+ pixel(1,1,22,1,color);pixel(1,26,22,1,color);pixel(1,1,1,26,color);pixel(22,1,1,26,color);
+ pixel(6,4,11,10,'#eee4ce');pixel(13,6,3,3,'#263337');
+ pixel(4,14,16,9,color);pixel(5,23,4,3,color);pixel(15,23,4,3,color);
+}
 function drawMap(f){const t=32;rect(0,0,736,608,'#0c1217');for(let y=0;y<f.map.length;y++)for(let x=0;x<f.map[y].length;x++){const c=f.map[y][x],px=x*t,py=y*t;rect(px,py,t-1,t-1,c==='?'?'#0c1217':c==='#'?'#536164':'#283739');if('gO+R^>'.includes(c)){ctx.fillStyle=c==='g'||c==='O'?'#ed8179':c==='+'?'#74cfb5':'#eac36e';ctx.font='bold 23px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(c,px+16,py+16)}}
  const positions=new Map();for(const p of f.party){if(p.x===null||p.y===null||p.status==='DEAD')continue;const key=p.x+','+p.y;if(!positions.has(key))positions.set(key,[]);positions.get(key).push(p)}
- for(const group of positions.values())group.forEach((p,i)=>{const px=p.x*t+3+i*8,py=p.y*t+5;rect(px,py,7,7,'#e6d9bd');rect(px-1,py+8,9,13,colors[p.id]);rect(px,py+21,3,5,colors[p.id]);rect(px+5,py+21,3,5,colors[p.id])});
+ for(const group of positions.values())group.forEach((p,i)=>{const scale=group.length===1?1:group.length===2?.6:.4,width=24*scale;player(p,p.x*t+Math.round((t-group.length*width)/2+i*width),p.y*t+Math.round((t-28*scale)/2),scale)});
  const rows=f.map.map(s=>[...s]);for(const p of f.party)if(p.x!==null&&p.y!==null&&p.status!=='DEAD')rows[p.y][p.x]=p.id==='luna'?'L':p.id==='deepseek'?'D':'H';$('ascii').textContent=rows.map(s=>s.join('')).join('\n');
 }
 function draw(){if(!frames.length)return;const f=frames[index];$('tick').value=index;$('position').textContent=index+' / '+(frames.length-1);$('team-status').textContent='Round '+f.round+' · Floor '+f.floor+'/3 · Team relics '+f.relics+'/3'+(f.ended?' · '+f.stopReason:'');drawMap(f);$('members').replaceChildren();for(const p of f.party){const card=el('article',undefined,'party-member'),h=el('h3',names[p.id]);h.style.color=colors[p.id];card.append(h,el('p','HP '+p.hp+'/'+p.maxHp+' · Potions '+p.potions),el('p',p.status+' · '+p.actions+' actions'));$('members').append(card)}
